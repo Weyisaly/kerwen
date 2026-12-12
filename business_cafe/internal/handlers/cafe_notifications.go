@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -46,13 +46,13 @@ func CafeNotificationPreferenceGet(c *gin.Context) {
 	if err := database.DB.Where("recipient_type = ? AND recipient_id = ?", notifications.RecipientBusiness, businessID).First(&pref).Error; err != nil {
 		// Return defaults if not found
 		pref = notifications.NotificationPreference{
-			RecipientType: notifications.RecipientBusiness,
-			RecipientID:   businessID,
-			AllowPush:     true,
-			AllowSMS:      true,
-			AllowEmail:    true,
+			RecipientType:     notifications.RecipientBusiness,
+			RecipientID:       businessID,
+			AllowPush:         true,
+			AllowSMS:          true,
+			AllowEmail:        true,
 			AllowOrderUpdates: true,
-			AllowPromos:   true,
+			AllowPromos:       true,
 			AllowSystemAlerts: true,
 		}
 	}

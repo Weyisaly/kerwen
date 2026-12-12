@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/experiments"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/experiments"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -52,10 +52,10 @@ func GetExperimentVariant(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"in_experiment": true,
 		"variant": gin.H{
-			"id":          variant.ID,
-			"name":        variant.Name,
-			"is_control":  variant.IsControl,
-			"config":      config,
+			"id":         variant.ID,
+			"name":       variant.Name,
+			"is_control": variant.IsControl,
+			"config":     config,
 		},
 	})
 }
@@ -88,7 +88,7 @@ func GetActiveExperiments(c *gin.Context) {
 
 		if inExp {
 			activeExperiments = append(activeExperiments, gin.H{
-				"experiment_id": exp.ID,
+				"experiment_id":   exp.ID,
 				"experiment_name": exp.Name,
 				"variant": gin.H{
 					"id":         variant.ID,
@@ -96,9 +96,9 @@ func GetActiveExperiments(c *gin.Context) {
 					"is_control": variant.IsControl,
 				},
 				"config": func() map[string]any {
-				cfg, _ := expService.GetVariantConfig(exp.ID, customerID)
-				return cfg
-			}(),
+					cfg, _ := expService.GetVariantConfig(exp.ID, customerID)
+					return cfg
+				}(),
 			})
 		}
 	}
@@ -371,61 +371,61 @@ func experimentToResponse(exp experiments.Experiment) gin.H {
 	variants := make([]gin.H, 0, len(exp.Variants))
 	for _, v := range exp.Variants {
 		variants = append(variants, gin.H{
-			"id":                v.ID,
-			"name":              v.Name,
-			"description":       v.Description,
-			"traffic_percent":   v.TrafficPercent,
-			"is_control":        v.IsControl,
-			"config":            v.Config.Data(),
-			"participants":      v.ParticipantsCount,
-			"conversions":       v.ConversionsCount,
-			"conversion_rate":   v.ConversionRate,
-			"revenue_per_user":  v.RevenuePerUser,
-			"p_value":           v.PValue,
-			"confidence":        v.Confidence,
-			"lift_percent":      v.LiftPercent,
+			"id":               v.ID,
+			"name":             v.Name,
+			"description":      v.Description,
+			"traffic_percent":  v.TrafficPercent,
+			"is_control":       v.IsControl,
+			"config":           v.Config.Data(),
+			"participants":     v.ParticipantsCount,
+			"conversions":      v.ConversionsCount,
+			"conversion_rate":  v.ConversionRate,
+			"revenue_per_user": v.RevenuePerUser,
+			"p_value":          v.PValue,
+			"confidence":       v.Confidence,
+			"lift_percent":     v.LiftPercent,
 		})
 	}
 
 	return gin.H{
-		"id":                      exp.ID,
-		"name":                    exp.Name,
-		"description":             exp.Description,
-		"hypothesis":              exp.Hypothesis,
-		"type":                    string(exp.Type),
-		"status":                  string(exp.Status),
-		"target_audience":         exp.TargetAudience,
-		"targeting_rules":         exp.TargetingRules.Data(),
-		"total_traffic_percent":   exp.TotalTrafficPercent,
-		"start_at":                exp.StartAt,
-		"end_at":                  exp.EndAt,
-		"min_sample_size":         exp.MinSampleSize,
-		"primary_metric":          exp.PrimaryMetric,
-		"metric_direction":        exp.MetricDirection,
-		"significance_level":      exp.SignificanceLevel,
+		"id":                        exp.ID,
+		"name":                      exp.Name,
+		"description":               exp.Description,
+		"hypothesis":                exp.Hypothesis,
+		"type":                      string(exp.Type),
+		"status":                    string(exp.Status),
+		"target_audience":           exp.TargetAudience,
+		"targeting_rules":           exp.TargetingRules.Data(),
+		"total_traffic_percent":     exp.TotalTrafficPercent,
+		"start_at":                  exp.StartAt,
+		"end_at":                    exp.EndAt,
+		"min_sample_size":           exp.MinSampleSize,
+		"primary_metric":            exp.PrimaryMetric,
+		"metric_direction":          exp.MetricDirection,
+		"significance_level":        exp.SignificanceLevel,
 		"minimum_detectable_effect": exp.MinimumDetectableEffect,
-		"variants":                variants,
-		"winner_variant_id":       exp.WinnerVariantID,
-		"conclusion":              exp.Conclusion,
-		"created_at":              exp.CreatedAt,
-		"updated_at":              exp.UpdatedAt,
+		"variants":                  variants,
+		"winner_variant_id":         exp.WinnerVariantID,
+		"conclusion":                exp.Conclusion,
+		"created_at":                exp.CreatedAt,
+		"updated_at":                exp.UpdatedAt,
 	}
 }
 
 func assignmentToResponse(a experiments.ExperimentAssignment) gin.H {
 	return gin.H{
-		"id":                a.ID,
-		"experiment_id":     a.ExperimentID,
-		"variant_id":        a.VariantID,
-		"customer_id":       a.CustomerID,
-		"assigned_by":       a.AssignedBy,
-		"first_seen_at":     a.FirstSeenAt,
-		"last_active_at":    a.LastActiveAt,
-		"exposed_count":     a.ExposedCount,
-		"converted":         a.Converted,
-		"converted_at":      a.ConvertedAt,
-		"revenue":           a.Revenue,
-		"created_at":        a.CreatedAt,
+		"id":             a.ID,
+		"experiment_id":  a.ExperimentID,
+		"variant_id":     a.VariantID,
+		"customer_id":    a.CustomerID,
+		"assigned_by":    a.AssignedBy,
+		"first_seen_at":  a.FirstSeenAt,
+		"last_active_at": a.LastActiveAt,
+		"exposed_count":  a.ExposedCount,
+		"converted":      a.Converted,
+		"converted_at":   a.ConvertedAt,
+		"revenue":        a.Revenue,
+		"created_at":     a.CreatedAt,
 	}
 }
 

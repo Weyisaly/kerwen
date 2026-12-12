@@ -1,10 +1,10 @@
 package router
 
 import (
-	"caravan/auth"
 	"caravan/internal/handlers"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
 	"net/http"
 	"os"
 
@@ -42,10 +42,10 @@ func Setup() *gin.Engine {
 		// Public Customer OTP Auth endpoints
 		group.POST("/customer/otp/send", handlers.CustomerSendOTP)
 		group.POST("/customer/otp/verify", handlers.CustomerVerifyOTP)
-		group.POST("/customer/refresh", auth.RefreshTokenHandler)
+		group.POST("/customer/refresh", handlers.RefreshTokenHandler)
 		group.POST("/auth/otp/send", handlers.CustomerSendOTP)
 		group.POST("/auth/otp/verify", handlers.CustomerVerifyOTP)
-		group.POST("/auth/refresh-token", auth.RefreshTokenHandler)
+		group.POST("/auth/refresh-token", handlers.RefreshTokenHandler)
 
 		// Public Terms & Conditions (for Customer, Business, Delivery apps)
 		group.GET("/public/terms-and-conditions", handlers.PublicListTermsAndConditions)

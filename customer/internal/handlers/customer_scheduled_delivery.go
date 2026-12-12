@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -110,10 +110,10 @@ func CreateScheduledDelivery(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		OrderID         uint   `json:"order_id" binding:"required"`
-		TimeSlotID      uint   `json:"time_slot_id" binding:"required"`
-		DeliveryDate    string `json:"delivery_date" binding:"required"` // YYYY-MM-DD
-		DeliveryAddressID *uint `json:"delivery_address_id"`
+		OrderID              uint   `json:"order_id" binding:"required"`
+		TimeSlotID           uint   `json:"time_slot_id" binding:"required"`
+		DeliveryDate         string `json:"delivery_date" binding:"required"` // YYYY-MM-DD
+		DeliveryAddressID    *uint  `json:"delivery_address_id"`
 		DeliveryInstructions string `json:"delivery_instructions"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -148,15 +148,15 @@ func CreateScheduledDelivery(c *gin.Context) {
 	}
 
 	delivery := &orders.ScheduledDelivery{
-		OrderID:             req.OrderID,
-		BusinessID:          order.BusinessID,
-		BranchID:            order.BranchID,
-		TimeSlotID:          req.TimeSlotID,
-		DeliveryDate:        deliveryDate,
-		DeliveryAddressID:   req.DeliveryAddressID,
+		OrderID:              req.OrderID,
+		BusinessID:           order.BusinessID,
+		BranchID:             order.BranchID,
+		TimeSlotID:           req.TimeSlotID,
+		DeliveryDate:         deliveryDate,
+		DeliveryAddressID:    req.DeliveryAddressID,
 		DeliveryInstructions: req.DeliveryInstructions,
-		DeliveryType:        order.OrderType,
-		Status:              orders.ScheduledDeliveryStatusPending,
+		DeliveryType:         order.OrderType,
+		Status:               orders.ScheduledDeliveryStatusPending,
 	}
 
 	deliveryService := orders.NewScheduledDeliveryService(database.DB)
@@ -366,9 +366,9 @@ func scheduledDeliveryToResponse(d *orders.ScheduledDelivery) gin.H {
 	deliveryAddress := gin.H{}
 	if d.DeliveryAddress != nil {
 		deliveryAddress = gin.H{
-			"id":              d.DeliveryAddress.ID,
-			"title":           d.DeliveryAddress.Title,
-			"address_line":    d.DeliveryAddress.AddressLine,
+			"id":                d.DeliveryAddress.ID,
+			"title":             d.DeliveryAddress.Title,
+			"address_line":      d.DeliveryAddress.AddressLine,
 			"formatted_address": d.DeliveryAddress.AddressLine,
 		}
 	}
@@ -384,8 +384,8 @@ func scheduledDeliveryToResponse(d *orders.ScheduledDelivery) gin.H {
 	deliveryAgent := gin.H{}
 	if d.DeliveryAgent != nil {
 		deliveryAgent = gin.H{
-			"id":   d.DeliveryAgent.ID,
-			"name": d.DeliveryAgent.Name,
+			"id":    d.DeliveryAgent.ID,
+			"name":  d.DeliveryAgent.Name,
 			"phone": d.DeliveryAgent.PhoneNumber,
 		}
 	}
@@ -429,29 +429,29 @@ func scheduledDeliveryToResponse(d *orders.ScheduledDelivery) gin.H {
 	}
 
 	return gin.H{
-		"id":                      d.ID,
-		"order_id":                d.OrderID,
-		"business":                business,
-		"time_slot":               timeSlot,
-		"delivery_date":           deliveryDate,
-		"window_start":            windowStart,
-		"window_end":              windowEnd,
-		"status":                  string(d.Status),
-		"delivery_address":        deliveryAddress,
-		"delivery_instructions":   d.DeliveryInstructions,
-		"delivery_type":           string(d.DeliveryType),
-		"delivery_agent":          deliveryAgent,
-		"confirmed_at":            confirmedAt,
-		"prepared_at":             preparedAt,
-		"picked_up_at":            pickedUpAt,
-		"delivered_at":            deliveredAt,
-		"cancelled_at":            cancelledAt,
-		"rescheduled_at":          rescheduledAt,
-		"reschedule_reason":       d.RescheduleReason,
-		"customer_notified":       d.CustomerNotified,
-		"reminder_sent":           d.ReminderSent,
-		"created_at":              d.CreatedAt,
-		"updated_at":              d.UpdatedAt,
+		"id":                    d.ID,
+		"order_id":              d.OrderID,
+		"business":              business,
+		"time_slot":             timeSlot,
+		"delivery_date":         deliveryDate,
+		"window_start":          windowStart,
+		"window_end":            windowEnd,
+		"status":                string(d.Status),
+		"delivery_address":      deliveryAddress,
+		"delivery_instructions": d.DeliveryInstructions,
+		"delivery_type":         string(d.DeliveryType),
+		"delivery_agent":        deliveryAgent,
+		"confirmed_at":          confirmedAt,
+		"prepared_at":           preparedAt,
+		"picked_up_at":          pickedUpAt,
+		"delivered_at":          deliveredAt,
+		"cancelled_at":          cancelledAt,
+		"rescheduled_at":        rescheduledAt,
+		"reschedule_reason":     d.RescheduleReason,
+		"customer_notified":     d.CustomerNotified,
+		"reminder_sent":         d.ReminderSent,
+		"created_at":            d.CreatedAt,
+		"updated_at":            d.UpdatedAt,
 	}
 }
 

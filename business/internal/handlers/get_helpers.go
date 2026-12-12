@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
+	"caravan/shared/pkg/database"
 	"net/http"
 
 	"github.com/gin-gonic/gin"

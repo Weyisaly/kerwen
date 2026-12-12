@@ -1,13 +1,13 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
 	"caravan/pkg/integration/delivery"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -89,22 +89,22 @@ func DeliveryAgentAvailableDeliveries(c *gin.Context) {
 		}
 
 		results = append(results, gin.H{
-			"id":                call.ID,
-			"code":              call.Code,
-			"status":            call.Status,
-			"tier":              call.Tier,
-			"pickup_address":    call.Address,
-			"pickup_lat":        call.PickupLatitude,
-			"pickup_lng":        call.PickupLongitude,
-			"delivery_address":  call.DestAddress,
-			"delivery_lat":      call.DestLatitude,
-			"delivery_lng":      call.DestLongitude,
-			"weight_kg":         call.WeightKg,
-			"distance_km":       call.DistanceKm,
-			"delivery_fee":      call.DeliveryFee,
-			"currency_code":     call.CurrencyCode,
+			"id":                 call.ID,
+			"code":               call.Code,
+			"status":             call.Status,
+			"tier":               call.Tier,
+			"pickup_address":     call.Address,
+			"pickup_lat":         call.PickupLatitude,
+			"pickup_lng":         call.PickupLongitude,
+			"delivery_address":   call.DestAddress,
+			"delivery_lat":       call.DestLatitude,
+			"delivery_lng":       call.DestLongitude,
+			"weight_kg":          call.WeightKg,
+			"distance_km":        call.DistanceKm,
+			"delivery_fee":       call.DeliveryFee,
+			"currency_code":      call.CurrencyCode,
 			"distance_to_pickup": distance,
-			"created_at":        call.CreatedAt,
+			"created_at":         call.CreatedAt,
 		})
 	}
 
@@ -177,13 +177,13 @@ func DeliveryAgentPickup(c *gin.Context) {
 	agentID := middleware.GetUserID(c)
 
 	var req struct {
-		ProofPhoto     string  `json:"proof_photo,omitempty" form:"proof_photo"`
-		Latitude       float64 `json:"latitude,omitempty" form:"latitude"`
-		Longitude      float64 `json:"longitude,omitempty" form:"longitude"`
-		ProofBarcode   string  `json:"proof_barcode,omitempty" form:"proof_barcode"`
-		ProofOTP       string  `json:"proof_otp,omitempty" form:"proof_otp"`
-		CustomerSignature string `json:"customer_signature,omitempty" form:"customer_signature"`
-		Notes          string  `json:"notes,omitempty" form:"notes"`
+		ProofPhoto        string  `json:"proof_photo,omitempty" form:"proof_photo"`
+		Latitude          float64 `json:"latitude,omitempty" form:"latitude"`
+		Longitude         float64 `json:"longitude,omitempty" form:"longitude"`
+		ProofBarcode      string  `json:"proof_barcode,omitempty" form:"proof_barcode"`
+		ProofOTP          string  `json:"proof_otp,omitempty" form:"proof_otp"`
+		CustomerSignature string  `json:"customer_signature,omitempty" form:"customer_signature"`
+		Notes             string  `json:"notes,omitempty" form:"notes"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -425,7 +425,7 @@ func DeliveryAgentDeliver(c *gin.Context) {
 	// Publish events
 	delivery.BroadcastDeliveryStatusChange(call.ID, delivery.DeliveryCallStatusInTransit, delivery.DeliveryCallStatusCompleted)
 	delivery.BroadcastDeliveryEvent(call.ID, "DELIVERED", map[string]interface{}{
-		"cash_collected":      req.CashCollected,
+		"cash_collected":       req.CashCollected,
 		"customer_paid_online": req.CustomerPaidOnline,
 	})
 
@@ -438,9 +438,9 @@ func DeliveryAgentFail(c *gin.Context) {
 	agentID := middleware.GetUserID(c)
 
 	var req struct {
-		FailReason string `json:"fail_reason" form:"fail_reason" binding:"required"`
-		FailNote   string `json:"fail_note,omitempty" form:"fail_note"`
-		ProofPhoto string `json:"proof_photo,omitempty" form:"proof_photo"`
+		FailReason string  `json:"fail_reason" form:"fail_reason" binding:"required"`
+		FailNote   string  `json:"fail_note,omitempty" form:"fail_note"`
+		ProofPhoto string  `json:"proof_photo,omitempty" form:"proof_photo"`
 		Latitude   float64 `json:"latitude,omitempty" form:"latitude"`
 		Longitude  float64 `json:"longitude,omitempty" form:"longitude"`
 	}

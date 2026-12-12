@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/users"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 
@@ -106,20 +106,20 @@ func PharmacyDeliveryRateCreate(c *gin.Context) {
 	}
 
 	rate := delivery.DeliveryRate{
-		BusinessID:    &businessID,
-		OriginZoneID:  &req.ZoneID,
-		BasePrice:     req.BaseFee,
-		DayBasePrice:  req.BaseFee,
-		PricePerKg:    req.PerKgFee,
-		DoorstepFee:   req.MinFee,
-		IsActive:      true,
-		OriginType:    "ZONE",
-		OriginID:      0,
+		BusinessID:       &businessID,
+		OriginZoneID:     &req.ZoneID,
+		BasePrice:        req.BaseFee,
+		DayBasePrice:     req.BaseFee,
+		PricePerKg:       req.PerKgFee,
+		DoorstepFee:      req.MinFee,
+		IsActive:         true,
+		OriginType:       "ZONE",
+		OriginID:         0,
 		IsWithinLocation: false,
-		IsBidirectional: true,
-		Priority:      0,
-		Tier:          delivery.TierStandard,
-		CurrencyCode:  "TMT",
+		IsBidirectional:  true,
+		Priority:         0,
+		Tier:             delivery.TierStandard,
+		CurrencyCode:     "TMT",
 	}
 	if req.IsActive != nil {
 		rate.IsActive = *req.IsActive
@@ -268,19 +268,19 @@ func PharmacyDeliveryCallCreate(c *gin.Context) {
 	}
 
 	call := delivery.DeliveryCall{
-		BusinessID:     &businessID,
-		OrderID:        &req.OrderID,
-		PickupLatitude: req.PickupLatitude,
+		BusinessID:      &businessID,
+		OrderID:         &req.OrderID,
+		PickupLatitude:  req.PickupLatitude,
 		PickupLongitude: req.PickupLongitude,
-		Address:        req.PickupAddress,
-		DestLatitude:   req.DeliveryLatitude,
-		DestLongitude:  req.DeliveryLongitude,
-		DestAddress:    req.DeliveryAddress,
-		WeightKg:       req.PackageWeight,
-		DeliveryFee:    req.PackageValue, // Using PackageValue as delivery fee for now
-		CurrencyCode:   "TMT",
-		Status:         delivery.DeliveryCallStatusAvailable,
-		Description:    req.Notes,
+		Address:         req.PickupAddress,
+		DestLatitude:    req.DeliveryLatitude,
+		DestLongitude:   req.DeliveryLongitude,
+		DestAddress:     req.DeliveryAddress,
+		WeightKg:        req.PackageWeight,
+		DeliveryFee:     req.PackageValue, // Using PackageValue as delivery fee for now
+		CurrencyCode:    "TMT",
+		Status:          delivery.DeliveryCallStatusAvailable,
+		Description:     req.Notes,
 	}
 
 	if err := database.DB.Create(&call).Error; err != nil {
@@ -390,19 +390,19 @@ func PharmacyLogisticsDeliveryCallCreate(c *gin.Context) {
 	}
 
 	call := delivery.DeliveryCall{
-		BusinessID:     &businessID,
-		OrderID:        &req.OrderID,
-		PickupLatitude: req.PickupLatitude,
+		BusinessID:      &businessID,
+		OrderID:         &req.OrderID,
+		PickupLatitude:  req.PickupLatitude,
 		PickupLongitude: req.PickupLongitude,
-		Address:        req.PickupAddress,
-		DestLatitude:   req.DeliveryLatitude,
-		DestLongitude:  req.DeliveryLongitude,
-		DestAddress:    req.DeliveryAddress,
-		WeightKg:       req.PackageWeight,
-		DeliveryFee:    req.PackageValue,
-		CurrencyCode:   "TMT",
-		Status:         delivery.DeliveryCallStatusAvailable,
-		Description:    req.Notes,
+		Address:         req.PickupAddress,
+		DestLatitude:    req.DeliveryLatitude,
+		DestLongitude:   req.DeliveryLongitude,
+		DestAddress:     req.DeliveryAddress,
+		WeightKg:        req.PackageWeight,
+		DeliveryFee:     req.PackageValue,
+		CurrencyCode:    "TMT",
+		Status:          delivery.DeliveryCallStatusAvailable,
+		Description:     req.Notes,
 	}
 
 	if err := database.DB.Create(&call).Error; err != nil {

@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/products"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 
@@ -20,7 +20,7 @@ func PharmacyBulkUpdate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type bulkReq struct {
-		ProductIDs []uint `json:"product_ids" binding:"required"`
+		ProductIDs []uint         `json:"product_ids" binding:"required"`
 		Updates    map[string]any `json:"updates" binding:"required"`
 	}
 	var req bulkReq

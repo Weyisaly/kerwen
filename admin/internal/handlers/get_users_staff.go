@@ -1,17 +1,23 @@
 package handlers
 
 import (
-	"caravan/pkg/models/users"
+	"caravan/shared/pkg/models/users"
 
 	"github.com/gin-gonic/gin"
 )
 
-func GetBusinessCategory(c *gin.Context)     { getModelByID[users.BusinessCategory](c) }
-func GetBusinessType(c *gin.Context)         { getModelByID[users.BusinessType](c) }
-func GetBusinessBranch(c *gin.Context)       { getModelByID[users.BusinessBranch](c, "Business", "Country", "State", "City", "District", "Street", "Village") }
-func GetBusinessEmployee(c *gin.Context)     { getModelByID[users.BusinessEmployee](c, "Business", "Branch") }
-func GetCustomer(c *gin.Context)             { getModelByID[users.Customer](c, "Addresses") }
-func GetDeliveryAgent(c *gin.Context)        { getModelByID[users.DeliveryAgent](c, "Business", "Country", "City") }
+func GetBusinessCategory(c *gin.Context) { getModelByID[users.BusinessCategory](c) }
+func GetBusinessType(c *gin.Context)     { getModelByID[users.BusinessType](c) }
+func GetBusinessBranch(c *gin.Context) {
+	getModelByID[users.BusinessBranch](c, "Business", "Country", "State", "City", "District", "Street", "Village")
+}
+func GetBusinessEmployee(c *gin.Context) {
+	getModelByID[users.BusinessEmployee](c, "Business", "Branch")
+}
+func GetCustomer(c *gin.Context) { getModelByID[users.Customer](c, "Addresses") }
+func GetDeliveryAgent(c *gin.Context) {
+	getModelByID[users.DeliveryAgent](c, "Business", "Country", "City")
+}
 func GetUserAddress(c *gin.Context)          { getModelByID[users.UserAddress](c) }
 func GetCustomerDevice(c *gin.Context)       { getModelByID[users.CustomerDevice](c) }
 func GetFamilyMember(c *gin.Context)         { getModelByID[users.FamilyMember](c) }

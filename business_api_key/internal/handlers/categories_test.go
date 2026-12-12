@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"caravan/pkg/middleware"
+	"caravan/shared/pkg/middleware"
 	"net/http"
 	"net/http/httptest"
 	"testing"

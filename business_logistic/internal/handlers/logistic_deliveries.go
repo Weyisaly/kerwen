@@ -1,14 +1,14 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/users"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 	"strings"
@@ -114,19 +114,19 @@ func LogisticDeliveryCreate(c *gin.Context) {
 	}
 
 	call := delivery.DeliveryCall{
-		BusinessID:     &businessID,
-		OrderID:        orderID,
-		PickupLatitude: req.PickupLatitude,
+		BusinessID:      &businessID,
+		OrderID:         orderID,
+		PickupLatitude:  req.PickupLatitude,
 		PickupLongitude: req.PickupLongitude,
-		Address:        req.PickupAddress,
-		DestLatitude:   req.DeliveryLatitude,
-		DestLongitude:  req.DeliveryLongitude,
-		DestAddress:    req.DeliveryAddress,
-		WeightKg:       req.PackageWeight,
-		DeliveryFee:    req.PackageValue,
-		CurrencyCode:   "TMT",
-		Status:         delivery.DeliveryCallStatusAvailable,
-		Description:    req.Notes,
+		Address:         req.PickupAddress,
+		DestLatitude:    req.DeliveryLatitude,
+		DestLongitude:   req.DeliveryLongitude,
+		DestAddress:     req.DeliveryAddress,
+		WeightKg:        req.PackageWeight,
+		DeliveryFee:     req.PackageValue,
+		CurrencyCode:    "TMT",
+		Status:          delivery.DeliveryCallStatusAvailable,
+		Description:     req.Notes,
 	}
 
 	// Try to auto-detect origin/destination zones
@@ -247,13 +247,13 @@ func LogisticDeliveryPickup(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		ProofPhoto       string  `json:"proof_photo,omitempty" form:"proof_photo"`
-		Latitude         float64 `json:"latitude,omitempty" form:"latitude"`
-		Longitude        float64 `json:"longitude,omitempty" form:"longitude"`
-		ProofBarcode     string  `json:"proof_barcode,omitempty" form:"proof_barcode"`
-		ProofOTP         string  `json:"proof_otp,omitempty" form:"proof_otp"`
+		ProofPhoto        string  `json:"proof_photo,omitempty" form:"proof_photo"`
+		Latitude          float64 `json:"latitude,omitempty" form:"latitude"`
+		Longitude         float64 `json:"longitude,omitempty" form:"longitude"`
+		ProofBarcode      string  `json:"proof_barcode,omitempty" form:"proof_barcode"`
+		ProofOTP          string  `json:"proof_otp,omitempty" form:"proof_otp"`
 		CustomerSignature string  `json:"customer_signature,omitempty" form:"customer_signature"`
-		Notes            string  `json:"notes,omitempty" form:"notes"`
+		Notes             string  `json:"notes,omitempty" form:"notes"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -479,9 +479,9 @@ func LogisticDeliveryFail(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		FailReason string `json:"fail_reason" form:"fail_reason" binding:"required"`
-		FailNote   string `json:"fail_note,omitempty" form:"fail_note"`
-		ProofPhoto string `json:"proof_photo,omitempty" form:"proof_photo"`
+		FailReason string  `json:"fail_reason" form:"fail_reason" binding:"required"`
+		FailNote   string  `json:"fail_note,omitempty" form:"fail_note"`
+		ProofPhoto string  `json:"proof_photo,omitempty" form:"proof_photo"`
 		Latitude   float64 `json:"latitude,omitempty" form:"latitude"`
 		Longitude  float64 `json:"longitude,omitempty" form:"longitude"`
 	}
@@ -645,10 +645,10 @@ func LogisticDeliveryBulkCreate(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"message":   "bulk create completed",
-		"created":   created,
-		"failed":    failed,
-		"errors":    errors,
+		"message": "bulk create completed",
+		"created": created,
+		"failed":  failed,
+		"errors":  errors,
 	})
 }
 
@@ -671,24 +671,24 @@ func LogisticDeliveryTracking(c *gin.Context) {
 		var driver users.DeliveryAgent
 		if err := database.DB.Select("latitude, longitude, updated_at").First(&driver, *call.DriverID).Error; err == nil {
 			location = gin.H{
-				"latitude":  driver.Latitude,
-				"longitude": driver.Longitude,
+				"latitude":   driver.Latitude,
+				"longitude":  driver.Longitude,
 				"updated_at": driver.UpdatedAt,
 			}
 		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"delivery_id":   call.ID,
-		"code":          call.Code,
-		"status":        call.Status,
-		"driver_id":     call.DriverID,
-		"driver_name":   call.Driver.Name,
-		"pickup":        gin.H{"lat": call.PickupLatitude, "lng": call.PickupLongitude, "address": call.Address},
-		"destination":   gin.H{"lat": call.DestLatitude, "lng": call.DestLongitude, "address": call.DestAddress},
+		"delivery_id":      call.ID,
+		"code":             call.Code,
+		"status":           call.Status,
+		"driver_id":        call.DriverID,
+		"driver_name":      call.Driver.Name,
+		"pickup":           gin.H{"lat": call.PickupLatitude, "lng": call.PickupLongitude, "address": call.Address},
+		"destination":      gin.H{"lat": call.DestLatitude, "lng": call.DestLongitude, "address": call.DestAddress},
 		"current_location": location,
-		"distance_km":   call.DistanceKm,
-		"weight_kg":     call.WeightKg,
-		"updated_at":    call.UpdatedAt,
+		"distance_km":      call.DistanceKm,
+		"weight_kg":        call.WeightKg,
+		"updated_at":       call.UpdatedAt,
 	})
 }

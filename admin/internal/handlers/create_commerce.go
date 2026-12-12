@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/finance"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/products"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/finance"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"

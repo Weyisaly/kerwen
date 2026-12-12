@@ -3,8 +3,8 @@ package cron
 import (
 	"fmt"
 
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/vendors"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/vendors"
 	"log"
 	"time"
 

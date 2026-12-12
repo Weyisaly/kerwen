@@ -1,14 +1,14 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/ads"
-	"caravan/pkg/models/feedback"
-	"caravan/pkg/models/location"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/models/system"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/ads"
+	"caravan/shared/pkg/models/feedback"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/models/system"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 

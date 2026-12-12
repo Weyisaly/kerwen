@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/auth"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -86,58 +86,58 @@ func GetOrderTracking(c *gin.Context) {
 
 	if order.DeliveryAgent != nil {
 		tracking.DeliveryAgent = &DeliveryAgentTrackingInfo{
-			ID:          order.DeliveryAgent.ID,
-			Name:        order.DeliveryAgent.Name,
-			Phone:       order.DeliveryAgent.PhoneNumber,
-			Avatar:      order.DeliveryAgent.Avatar,
-			VehicleType: order.DeliveryAgent.VehicleType,
+			ID:            order.DeliveryAgent.ID,
+			Name:          order.DeliveryAgent.Name,
+			Phone:         order.DeliveryAgent.PhoneNumber,
+			Avatar:        order.DeliveryAgent.Avatar,
+			VehicleType:   order.DeliveryAgent.VehicleType,
 			VehicleNumber: order.DeliveryAgent.VehicleNumber,
-			VehicleModel: order.DeliveryAgent.VehicleModel,
-			VehicleColor: order.DeliveryAgent.VehicleColor,
-			Latitude:    order.DeliveryAgent.Latitude,
-			Longitude:   order.DeliveryAgent.Longitude,
-			Status:      order.DeliveryAgent.Status,
-			Rating:      order.DeliveryAgent.Rating,
+			VehicleModel:  order.DeliveryAgent.VehicleModel,
+			VehicleColor:  order.DeliveryAgent.VehicleColor,
+			Latitude:      order.DeliveryAgent.Latitude,
+			Longitude:     order.DeliveryAgent.Longitude,
+			Status:        order.DeliveryAgent.Status,
+			Rating:        order.DeliveryAgent.Rating,
 		}
 	}
 
 	if deliveryCall.ID != 0 {
 		tracking.DeliveryCall = &DeliveryCallTrackingInfo{
-			ID:               deliveryCall.ID,
-			Code:             deliveryCall.Code,
-			Status:           deliveryCall.Status,
-			Tier:             string(deliveryCall.Tier),
-			PickupAddress:    deliveryCall.Address,
-			PickupLat:        deliveryCall.PickupLatitude,
-			PickupLng:        deliveryCall.PickupLongitude,
-			DeliveryAddress:  deliveryCall.DestAddress,
-			DeliveryLat:      deliveryCall.DestLatitude,
-			DeliveryLng:      deliveryCall.DestLongitude,
-			WeightKg:         deliveryCall.WeightKg,
-			DistanceKm:       deliveryCall.DistanceKm,
-			DeliveryFee:      deliveryCall.DeliveryFee,
-			CurrencyCode:     deliveryCall.CurrencyCode,
-			AcceptedAt:       deliveryCall.AcceptedAt,
-			CompletedAt:      deliveryCall.CompletedAt,
-			ProofPhoto:       deliveryCall.ProofPhoto,
-			FailReason:       deliveryCall.FailReason,
-			FailNote:         deliveryCall.FailNote,
+			ID:              deliveryCall.ID,
+			Code:            deliveryCall.Code,
+			Status:          deliveryCall.Status,
+			Tier:            string(deliveryCall.Tier),
+			PickupAddress:   deliveryCall.Address,
+			PickupLat:       deliveryCall.PickupLatitude,
+			PickupLng:       deliveryCall.PickupLongitude,
+			DeliveryAddress: deliveryCall.DestAddress,
+			DeliveryLat:     deliveryCall.DestLatitude,
+			DeliveryLng:     deliveryCall.DestLongitude,
+			WeightKg:        deliveryCall.WeightKg,
+			DistanceKm:      deliveryCall.DistanceKm,
+			DeliveryFee:     deliveryCall.DeliveryFee,
+			CurrencyCode:    deliveryCall.CurrencyCode,
+			AcceptedAt:      deliveryCall.AcceptedAt,
+			CompletedAt:     deliveryCall.CompletedAt,
+			ProofPhoto:      deliveryCall.ProofPhoto,
+			FailReason:      deliveryCall.FailReason,
+			FailNote:        deliveryCall.FailNote,
 		}
 
 		if deliveryCall.Driver != nil {
 			tracking.DeliveryCall.Driver = &DeliveryAgentTrackingInfo{
-				ID:             deliveryCall.Driver.ID,
-				Name:           deliveryCall.Driver.Name,
-				Phone:          deliveryCall.Driver.PhoneNumber,
-				Avatar:         deliveryCall.Driver.Avatar,
-				VehicleType:    deliveryCall.Driver.VehicleType,
-				VehicleNumber:  deliveryCall.Driver.VehicleNumber,
-				VehicleModel:   deliveryCall.Driver.VehicleModel,
-				VehicleColor:   deliveryCall.Driver.VehicleColor,
-				Latitude:       deliveryCall.Driver.Latitude,
-				Longitude:      deliveryCall.Driver.Longitude,
-				Status:         deliveryCall.Driver.Status,
-				Rating:         deliveryCall.Driver.Rating,
+				ID:            deliveryCall.Driver.ID,
+				Name:          deliveryCall.Driver.Name,
+				Phone:         deliveryCall.Driver.PhoneNumber,
+				Avatar:        deliveryCall.Driver.Avatar,
+				VehicleType:   deliveryCall.Driver.VehicleType,
+				VehicleNumber: deliveryCall.Driver.VehicleNumber,
+				VehicleModel:  deliveryCall.Driver.VehicleModel,
+				VehicleColor:  deliveryCall.Driver.VehicleColor,
+				Latitude:      deliveryCall.Driver.Latitude,
+				Longitude:     deliveryCall.Driver.Longitude,
+				Status:        deliveryCall.Driver.Status,
+				Rating:        deliveryCall.Driver.Rating,
 			}
 		}
 	}
@@ -266,13 +266,13 @@ func GetDeliveryProof(c *gin.Context) {
 
 	if deliveryCall.ProofPhoto != "" {
 		proofs = append(proofs, DeliveryProofInfo{
-			Type:        "DROPOFF_PHOTO",
-			URL:         deliveryCall.ProofPhoto,
-			Latitude:    deliveryCall.DestLatitude,
-			Longitude:   deliveryCall.DestLongitude,
-			CapturedAt:  deliveryCall.CompletedAt,
-			CapturedBy:  "DRIVER",
-			Verified:    true,
+			Type:       "DROPOFF_PHOTO",
+			URL:        deliveryCall.ProofPhoto,
+			Latitude:   deliveryCall.DestLatitude,
+			Longitude:  deliveryCall.DestLongitude,
+			CapturedAt: deliveryCall.CompletedAt,
+			CapturedBy: "DRIVER",
+			Verified:   true,
 		})
 	}
 
@@ -285,67 +285,67 @@ func GetDeliveryProof(c *gin.Context) {
 
 // OrderTrackingResponse represents tracking info for an order.
 type OrderTrackingResponse struct {
-	OrderID        uint                        `json:"order_id"`
-	OrderCode      string                      `json:"order_code"`
-	OrderNumber    string                      `json:"order_number"`
-	Status         string                      `json:"status"`
-	OrderType      string                      `json:"order_type"`
-	EstimatedReady *time.Time                  `json:"estimated_ready_time,omitempty"`
-	DeliveryAgent  *DeliveryAgentTrackingInfo  `json:"delivery_agent,omitempty"`
-	DeliveryCall   *DeliveryCallTrackingInfo   `json:"delivery_call,omitempty"`
-	WebSocket      WebSocketInfo               `json:"websocket"`
+	OrderID        uint                       `json:"order_id"`
+	OrderCode      string                     `json:"order_code"`
+	OrderNumber    string                     `json:"order_number"`
+	Status         string                     `json:"status"`
+	OrderType      string                     `json:"order_type"`
+	EstimatedReady *time.Time                 `json:"estimated_ready_time,omitempty"`
+	DeliveryAgent  *DeliveryAgentTrackingInfo `json:"delivery_agent,omitempty"`
+	DeliveryCall   *DeliveryCallTrackingInfo  `json:"delivery_call,omitempty"`
+	WebSocket      WebSocketInfo              `json:"websocket"`
 }
 
 // DeliveryAgentTrackingInfo represents delivery agent info for tracking.
 type DeliveryAgentTrackingInfo struct {
-	ID             uint    `json:"id"`
-	Name           string  `json:"name"`
-	Phone          string  `json:"phone"`
-	Avatar         string  `json:"avatar,omitempty"`
-	VehicleType    string  `json:"vehicle_type,omitempty"`
-	VehicleNumber  string  `json:"vehicle_number,omitempty"`
-	VehicleModel   string  `json:"vehicle_model,omitempty"`
-	VehicleColor   string  `json:"vehicle_color,omitempty"`
-	Latitude       float64 `json:"latitude"`
-	Longitude      float64 `json:"longitude"`
-	Status         string  `json:"status"`
-	Rating         float64 `json:"rating"`
+	ID            uint    `json:"id"`
+	Name          string  `json:"name"`
+	Phone         string  `json:"phone"`
+	Avatar        string  `json:"avatar,omitempty"`
+	VehicleType   string  `json:"vehicle_type,omitempty"`
+	VehicleNumber string  `json:"vehicle_number,omitempty"`
+	VehicleModel  string  `json:"vehicle_model,omitempty"`
+	VehicleColor  string  `json:"vehicle_color,omitempty"`
+	Latitude      float64 `json:"latitude"`
+	Longitude     float64 `json:"longitude"`
+	Status        string  `json:"status"`
+	Rating        float64 `json:"rating"`
 }
 
 // DeliveryCallTrackingInfo represents delivery call info for tracking.
 type DeliveryCallTrackingInfo struct {
-	ID               uint                        `json:"id"`
-	Code             string                      `json:"code"`
-	Status           string                      `json:"status"`
-	Tier             string                      `json:"tier"`
-	PickupAddress    string                      `json:"pickup_address"`
-	PickupLat        float64                     `json:"pickup_lat"`
-	PickupLng        float64                     `json:"pickup_lng"`
-	DeliveryAddress  string                      `json:"delivery_address"`
-	DeliveryLat      float64                     `json:"delivery_lat"`
-	DeliveryLng      float64                     `json:"delivery_lng"`
-	WeightKg         float64                     `json:"weight_kg"`
-	DistanceKm       float64                     `json:"distance_km"`
-	DeliveryFee      float64                     `json:"delivery_fee"`
-	CurrencyCode     string                      `json:"currency_code"`
-	AcceptedAt       *time.Time                  `json:"accepted_at,omitempty"`
-	CompletedAt      *time.Time                  `json:"completed_at,omitempty"`
-	ProofPhoto       string                      `json:"proof_photo,omitempty"`
-	FailReason       string                      `json:"fail_reason,omitempty"`
-	FailNote         string                      `json:"fail_note,omitempty"`
-	Driver           *DeliveryAgentTrackingInfo  `json:"driver,omitempty"`
+	ID              uint                       `json:"id"`
+	Code            string                     `json:"code"`
+	Status          string                     `json:"status"`
+	Tier            string                     `json:"tier"`
+	PickupAddress   string                     `json:"pickup_address"`
+	PickupLat       float64                    `json:"pickup_lat"`
+	PickupLng       float64                    `json:"pickup_lng"`
+	DeliveryAddress string                     `json:"delivery_address"`
+	DeliveryLat     float64                    `json:"delivery_lat"`
+	DeliveryLng     float64                    `json:"delivery_lng"`
+	WeightKg        float64                    `json:"weight_kg"`
+	DistanceKm      float64                    `json:"distance_km"`
+	DeliveryFee     float64                    `json:"delivery_fee"`
+	CurrencyCode    string                     `json:"currency_code"`
+	AcceptedAt      *time.Time                 `json:"accepted_at,omitempty"`
+	CompletedAt     *time.Time                 `json:"completed_at,omitempty"`
+	ProofPhoto      string                     `json:"proof_photo,omitempty"`
+	FailReason      string                     `json:"fail_reason,omitempty"`
+	FailNote        string                     `json:"fail_note,omitempty"`
+	Driver          *DeliveryAgentTrackingInfo `json:"driver,omitempty"`
 }
 
 // DeliveryProofInfo represents a proof of delivery.
 type DeliveryProofInfo struct {
-	Type        string     `json:"type"`        // PICKUP_PHOTO, DROPOFF_PHOTO, SIGNATURE, OTP, BARCODE
-	URL         string     `json:"url"`
-	Latitude    float64    `json:"latitude"`
-	Longitude   float64    `json:"longitude"`
-	CapturedAt  *time.Time `json:"captured_at,omitempty"`
-	CapturedBy  string     `json:"captured_by"` // DRIVER, CUSTOMER, SYSTEM
-	Verified    bool       `json:"verified"`
-	Metadata    map[string]any `json:"metadata,omitempty"` // OTP code, barcode value
+	Type       string         `json:"type"` // PICKUP_PHOTO, DROPOFF_PHOTO, SIGNATURE, OTP, BARCODE
+	URL        string         `json:"url"`
+	Latitude   float64        `json:"latitude"`
+	Longitude  float64        `json:"longitude"`
+	CapturedAt *time.Time     `json:"captured_at,omitempty"`
+	CapturedBy string         `json:"captured_by"` // DRIVER, CUSTOMER, SYSTEM
+	Verified   bool           `json:"verified"`
+	Metadata   map[string]any `json:"metadata,omitempty"` // OTP code, barcode value
 }
 
 // WebSocketInfo represents WebSocket connection details.
@@ -353,7 +353,7 @@ type WebSocketInfo struct {
 	URL         string   `json:"url"`
 	Protocols   []string `json:"protocols"`
 	Heartbeat   int      `json:"heartbeat_seconds"`
-	AuthHeader  string   `json:"auth_header"` // Authorization: Bearer <token>
+	AuthHeader  string   `json:"auth_header"`  // Authorization: Bearer <token>
 	SubscribeTo []string `json:"subscribe_to"` // order_ids, delivery_ids
 }
 
@@ -367,10 +367,10 @@ func buildWebSocketInfo(c *gin.Context) WebSocketInfo {
 	url := scheme + "://" + host + "/api/ws/tracking"
 
 	return WebSocketInfo{
-		URL:        url,
-		Protocols:  []string{"tracking.v1"},
-		Heartbeat:  30,
-		AuthHeader: "Authorization: Bearer <access_token>",
+		URL:         url,
+		Protocols:   []string{"tracking.v1"},
+		Heartbeat:   30,
+		AuthHeader:  "Authorization: Bearer <access_token>",
 		SubscribeTo: []string{"order_ids", "delivery_ids"},
 	}
 }
@@ -433,9 +433,9 @@ func HandleCustomerTrackingWebSocket(c *gin.Context) {
 
 	// Send welcome message
 	conn.WriteJSON(gin.H{
-		"type":      "WELCOME",
+		"type":        "WELCOME",
 		"customer_id": customerID,
-		"timestamp": time.Now().UTC(),
+		"timestamp":   time.Now().UTC(),
 	})
 
 	// Handle incoming messages (subscriptions, ping/pong)

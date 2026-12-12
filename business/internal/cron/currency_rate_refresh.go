@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"caravan/pkg/models/location"
+	"caravan/shared/pkg/models/location"
 
 	"gorm.io/gorm"
 )

@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/location"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -375,18 +375,18 @@ type AddressResponse struct {
 	RecipientName  string `json:"recipient_name,omitempty"`
 	RecipientPhone string `json:"recipient_phone,omitempty"`
 
-	CountryID  *uint   `json:"country_id,omitempty"`
-	Country    *location.Country `json:"country,omitempty"`
-	StateID    *uint   `json:"state_id,omitempty"`
-	State      *location.State   `json:"state,omitempty"`
-	CityID     *uint   `json:"city_id,omitempty"`
-	City       *location.City    `json:"city,omitempty"`
-	DistrictID *uint   `json:"district_id,omitempty"`
+	CountryID  *uint              `json:"country_id,omitempty"`
+	Country    *location.Country  `json:"country,omitempty"`
+	StateID    *uint              `json:"state_id,omitempty"`
+	State      *location.State    `json:"state,omitempty"`
+	CityID     *uint              `json:"city_id,omitempty"`
+	City       *location.City     `json:"city,omitempty"`
+	DistrictID *uint              `json:"district_id,omitempty"`
 	District   *location.District `json:"district,omitempty"`
-	StreetID   *uint   `json:"street_id,omitempty"`
-	Street     *location.Street  `json:"street,omitempty"`
-	VillageID  *uint   `json:"village_id,omitempty"`
-	Village    *location.Village `json:"village,omitempty"`
+	StreetID   *uint              `json:"street_id,omitempty"`
+	Street     *location.Street   `json:"street,omitempty"`
+	VillageID  *uint              `json:"village_id,omitempty"`
+	Village    *location.Village  `json:"village,omitempty"`
 
 	AddressLine string `json:"address_line"`
 	Building    string `json:"building,omitempty"`
@@ -430,26 +430,26 @@ type CreateAddressRequest struct {
 
 // UpdateAddressRequest represents the request to update an address.
 type UpdateAddressRequest struct {
-	Title          *string `json:"title" form:"title"`
-	AddressType    *string `json:"address_type" form:"address_type"`
-	RecipientName  *string `json:"recipient_name" form:"recipient_name"`
-	RecipientPhone *string `json:"recipient_phone" form:"recipient_phone"`
-	CountryID      *uint   `json:"country_id" form:"country_id"`
-	StateID        *uint   `json:"state_id" form:"state_id"`
-	CityID         *uint   `json:"city_id" form:"city_id"`
-	DistrictID     *uint   `json:"district_id" form:"district_id"`
-	StreetID       *uint   `json:"street_id" form:"street_id"`
-	VillageID      *uint   `json:"village_id" form:"village_id"`
-	AddressLine    *string `json:"address_line" form:"address_line"`
-	Building       *string `json:"building" form:"building"`
-	Apartment      *string `json:"apartment" form:"apartment"`
-	Floor          *string `json:"floor" form:"floor"`
-	Entrance       *string `json:"entrance" form:"entrance"`
-	DoorPhone      *string `json:"door_phone" form:"door_phone"`
+	Title          *string  `json:"title" form:"title"`
+	AddressType    *string  `json:"address_type" form:"address_type"`
+	RecipientName  *string  `json:"recipient_name" form:"recipient_name"`
+	RecipientPhone *string  `json:"recipient_phone" form:"recipient_phone"`
+	CountryID      *uint    `json:"country_id" form:"country_id"`
+	StateID        *uint    `json:"state_id" form:"state_id"`
+	CityID         *uint    `json:"city_id" form:"city_id"`
+	DistrictID     *uint    `json:"district_id" form:"district_id"`
+	StreetID       *uint    `json:"street_id" form:"street_id"`
+	VillageID      *uint    `json:"village_id" form:"village_id"`
+	AddressLine    *string  `json:"address_line" form:"address_line"`
+	Building       *string  `json:"building" form:"building"`
+	Apartment      *string  `json:"apartment" form:"apartment"`
+	Floor          *string  `json:"floor" form:"floor"`
+	Entrance       *string  `json:"entrance" form:"entrance"`
+	DoorPhone      *string  `json:"door_phone" form:"door_phone"`
 	Latitude       *float64 `json:"latitude" form:"latitude"`
 	Longitude      *float64 `json:"longitude" form:"longitude"`
-	IsDefault      *bool   `json:"is_default" form:"is_default"`
-	IsActive       *bool   `json:"is_active" form:"is_active"`
+	IsDefault      *bool    `json:"is_default" form:"is_default"`
+	IsActive       *bool    `json:"is_active" form:"is_active"`
 }
 
 // enrichAddress adds computed fields to address response.
@@ -457,34 +457,34 @@ func enrichAddress(a users.UserAddress) AddressResponse {
 	formatted := buildFormattedAddress(a)
 
 	return AddressResponse{
-		ID:              a.ID,
-		Code:            a.Code,
-		Title:           a.Title,
-		AddressType:     string(a.AddressType),
-		RecipientName:   a.RecipientName,
-		RecipientPhone:  a.RecipientPhone,
-		CountryID:       a.CountryID,
-		Country:         a.Country,
-		StateID:         a.StateID,
-		State:           a.State,
-		CityID:          a.CityID,
-		City:            a.City,
-		DistrictID:      a.DistrictID,
-		District:        a.District,
-		StreetID:        a.StreetID,
-		Street:          a.Street,
-		VillageID:       a.VillageID,
-		Village:         a.Village,
-		AddressLine:     a.AddressLine,
-		Building:        a.Building,
-		Apartment:       a.Apartment,
-		Floor:           a.Floor,
-		Entrance:        a.Entrance,
-		DoorPhone:       a.DoorPhone,
-		Latitude:        a.Latitude,
-		Longitude:       a.Longitude,
-		IsDefault:       a.IsDefault,
-		IsActive:        a.IsActive,
+		ID:               a.ID,
+		Code:             a.Code,
+		Title:            a.Title,
+		AddressType:      string(a.AddressType),
+		RecipientName:    a.RecipientName,
+		RecipientPhone:   a.RecipientPhone,
+		CountryID:        a.CountryID,
+		Country:          a.Country,
+		StateID:          a.StateID,
+		State:            a.State,
+		CityID:           a.CityID,
+		City:             a.City,
+		DistrictID:       a.DistrictID,
+		District:         a.District,
+		StreetID:         a.StreetID,
+		Street:           a.Street,
+		VillageID:        a.VillageID,
+		Village:          a.Village,
+		AddressLine:      a.AddressLine,
+		Building:         a.Building,
+		Apartment:        a.Apartment,
+		Floor:            a.Floor,
+		Entrance:         a.Entrance,
+		DoorPhone:        a.DoorPhone,
+		Latitude:         a.Latitude,
+		Longitude:        a.Longitude,
+		IsDefault:        a.IsDefault,
+		IsActive:         a.IsActive,
 		FormattedAddress: formatted,
 	}
 }

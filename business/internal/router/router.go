@@ -1,10 +1,10 @@
 package router
 
 import (
-	"caravan/auth"
 	"caravan/internal/handlers"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
 	"net/http"
 	"os"
 
@@ -45,13 +45,13 @@ func Setup() *gin.Engine {
 
 		// Public Business Auth endpoints
 		group.POST("/business/login", handlers.BusinessLogin)
-		group.POST("/business/refresh", auth.RefreshTokenHandler)
+		group.POST("/business/refresh", handlers.RefreshTokenHandler)
 		group.POST("/business/password/forgot", handlers.BusinessForgotPassword)
 		group.POST("/business/password/verify-otp", handlers.BusinessVerifyResetOTP)
 		group.POST("/business/password/reset", handlers.BusinessResetPassword)
 
 		group.POST("/auth/login", handlers.BusinessLogin)
-		group.POST("/auth/refresh-token", auth.RefreshTokenHandler)
+		group.POST("/auth/refresh-token", handlers.RefreshTokenHandler)
 		group.POST("/auth/password/forgot", handlers.BusinessForgotPassword)
 		group.POST("/auth/password/verify-otp", handlers.BusinessVerifyResetOTP)
 		group.POST("/auth/password/reset", handlers.BusinessResetPassword)

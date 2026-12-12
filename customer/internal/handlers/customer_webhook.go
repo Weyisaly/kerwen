@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/utils"
-	"caravan/pkg/webhook"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/utils"
+	"caravan/shared/pkg/webhook"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -276,10 +276,10 @@ func TestWebhook(c *gin.Context) {
 
 	// Create a test event
 	testPayload := map[string]any{
-		"test":        true,
-		"message":     "This is a test webhook event",
-		"timestamp":   time.Now().UTC(),
-		"webhook_id":  w.ID,
+		"test":       true,
+		"message":    "This is a test webhook event",
+		"timestamp":  time.Now().UTC(),
+		"webhook_id": w.ID,
 	}
 
 	// Publish test event
@@ -389,44 +389,44 @@ func ReceiveWebhook(c *gin.Context) {
 
 func webhookToResponse(w *webhook.Webhook) gin.H {
 	return gin.H{
-		"id":                   w.ID,
-		"url":                  w.URL,
-		"events":               w.Events,
-		"is_active":            w.IsActive,
-		"description":          w.Description,
-		"max_retries":          w.MaxRetries,
-		"retry_interval_ms":    w.RetryIntervalMs,
-		"max_retry_delay_ms":   w.MaxRetryDelayMs,
-		"total_deliveries":     w.TotalDeliveries,
+		"id":                    w.ID,
+		"url":                   w.URL,
+		"events":                w.Events,
+		"is_active":             w.IsActive,
+		"description":           w.Description,
+		"max_retries":           w.MaxRetries,
+		"retry_interval_ms":     w.RetryIntervalMs,
+		"max_retry_delay_ms":    w.MaxRetryDelayMs,
+		"total_deliveries":      w.TotalDeliveries,
 		"successful_deliveries": w.SuccessfulDeliveries,
-		"failed_deliveries":    w.FailedDeliveries,
-		"last_delivery_at":     w.LastDeliveryAt,
-		"last_success_at":      w.LastSuccessAt,
-		"last_failure_at":      w.LastFailureAt,
-		"last_failure_reason":  w.LastFailureReason,
-		"created_at":           w.CreatedAt,
-		"updated_at":           w.UpdatedAt,
+		"failed_deliveries":     w.FailedDeliveries,
+		"last_delivery_at":      w.LastDeliveryAt,
+		"last_success_at":       w.LastSuccessAt,
+		"last_failure_at":       w.LastFailureAt,
+		"last_failure_reason":   w.LastFailureReason,
+		"created_at":            w.CreatedAt,
+		"updated_at":            w.UpdatedAt,
 	}
 }
 
 func deliveryToResponse(d webhook.WebhookDelivery) gin.H {
 	return gin.H{
-		"id":                d.ID,
-		"webhook_id":        d.WebhookID,
-		"event_type":        string(d.EventType),
-		"event_id":          d.EventID,
-		"attempt":           d.Attempt,
-		"status":            string(d.Status),
-		"request_headers":   d.RequestHeaders,
-		"request_body":      d.RequestBody,
-		"response_status":   d.ResponseStatus,
-		"response_headers":  d.ResponseHeaders,
-		"response_body":     d.ResponseBody,
-		"error_message":     d.ErrorMessage,
-		"started_at":        d.StartedAt,
-		"completed_at":      d.CompletedAt,
-		"duration_ms":       d.DurationMs,
-		"next_retry_at":     d.NextRetryAt,
-		"created_at":        d.CreatedAt,
+		"id":               d.ID,
+		"webhook_id":       d.WebhookID,
+		"event_type":       string(d.EventType),
+		"event_id":         d.EventID,
+		"attempt":          d.Attempt,
+		"status":           string(d.Status),
+		"request_headers":  d.RequestHeaders,
+		"request_body":     d.RequestBody,
+		"response_status":  d.ResponseStatus,
+		"response_headers": d.ResponseHeaders,
+		"response_body":    d.ResponseBody,
+		"error_message":    d.ErrorMessage,
+		"started_at":       d.StartedAt,
+		"completed_at":     d.CompletedAt,
+		"duration_ms":      d.DurationMs,
+		"next_retry_at":    d.NextRetryAt,
+		"created_at":       d.CreatedAt,
 	}
 }

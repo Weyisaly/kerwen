@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"time"
 
@@ -88,11 +88,11 @@ func PharmacyAPIKeyCreate(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, gin.H{
-		"message":     "api key created",
-		"key":         rawKey, // Only returned once!
-		"id":          key.ID,
-		"name":        key.Name,
-		"expires_at":  key.ExpiresAt,
+		"message":    "api key created",
+		"key":        rawKey, // Only returned once!
+		"id":         key.ID,
+		"name":       key.Name,
+		"expires_at": key.ExpiresAt,
 	})
 }
 

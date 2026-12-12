@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -78,17 +78,17 @@ func LogisticProofUpload(c *gin.Context) {
 	}
 
 	type proofReq struct {
-		Type        string  `json:"type" form:"type" binding:"required"`
-		URL         string  `json:"url" form:"url"`                     // For photos
-		Latitude    float64 `json:"latitude" form:"latitude" binding:"required"`
-		Longitude   float64 `json:"longitude" form:"longitude" binding:"required"`
-		Accuracy    float64 `json:"accuracy,omitempty" form:"accuracy"`
-		CapturedBy  string  `json:"captured_by" form:"captured_by"`     // DRIVER, CUSTOMER, SYSTEM
-		OTPCode     string  `json:"otp_code,omitempty" form:"otp_code"`
-		BarcodeValue string `json:"barcode_value,omitempty" form:"barcode_value"`
-		SignatureData string `json:"signature_data,omitempty" form:"signature_data"`
-		SignerName  string  `json:"signer_name,omitempty" form:"signer_name"`
-		Notes       string  `json:"notes,omitempty" form:"notes"`
+		Type          string  `json:"type" form:"type" binding:"required"`
+		URL           string  `json:"url" form:"url"` // For photos
+		Latitude      float64 `json:"latitude" form:"latitude" binding:"required"`
+		Longitude     float64 `json:"longitude" form:"longitude" binding:"required"`
+		Accuracy      float64 `json:"accuracy,omitempty" form:"accuracy"`
+		CapturedBy    string  `json:"captured_by" form:"captured_by"` // DRIVER, CUSTOMER, SYSTEM
+		OTPCode       string  `json:"otp_code,omitempty" form:"otp_code"`
+		BarcodeValue  string  `json:"barcode_value,omitempty" form:"barcode_value"`
+		SignatureData string  `json:"signature_data,omitempty" form:"signature_data"`
+		SignerName    string  `json:"signer_name,omitempty" form:"signer_name"`
+		Notes         string  `json:"notes,omitempty" form:"notes"`
 	}
 	var req proofReq
 	if err := utils.BindAny(c, &req); err != nil {

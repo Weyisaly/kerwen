@@ -1,10 +1,10 @@
 package router
 
 import (
-	"caravan/auth"
 	"caravan/delivery_agent/internal/handlers"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
 	"net/http"
 	"os"
 
@@ -40,9 +40,9 @@ func Setup() *gin.Engine {
 
 		// Public Delivery Agent Auth endpoints
 		group.POST("/delivery-agent/login", handlers.DeliveryAgentLogin)
-		group.POST("/delivery-agent/refresh", auth.RefreshTokenHandler)
+		group.POST("/delivery-agent/refresh", handlers.RefreshTokenHandler)
 		group.POST("/auth/login", handlers.DeliveryAgentLogin)
-		group.POST("/auth/refresh-token", auth.RefreshTokenHandler)
+		group.POST("/auth/refresh-token", handlers.RefreshTokenHandler)
 
 		// Public Terms & Conditions (for Customer, Business, Delivery apps)
 		group.GET("/public/terms-and-conditions", handlers.PublicListTermsAndConditions)

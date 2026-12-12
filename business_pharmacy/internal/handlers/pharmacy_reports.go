@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/vendors"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/vendors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -47,13 +47,13 @@ func PharmacySalesReport(c *gin.Context) {
 	}
 
 	type SalesReport struct {
-		Period         string  `json:"period"`
-		TotalOrders    int64   `json:"total_orders"`
-		Completed      int64   `json:"completed_orders"`
-		Cancelled      int64   `json:"cancelled_orders"`
-		Revenue        float64 `json:"revenue"`
-		AvgOrder       float64 `json:"avg_order_value"`
-		ByOrderType    map[string]struct {
+		Period      string  `json:"period"`
+		TotalOrders int64   `json:"total_orders"`
+		Completed   int64   `json:"completed_orders"`
+		Cancelled   int64   `json:"cancelled_orders"`
+		Revenue     float64 `json:"revenue"`
+		AvgOrder    float64 `json:"avg_order_value"`
+		ByOrderType map[string]struct {
 			Orders  int64   `json:"orders"`
 			Revenue float64 `json:"revenue"`
 		} `json:"by_order_type"`
@@ -169,14 +169,14 @@ func PharmacyProductPerformanceReport(c *gin.Context) {
 	}
 
 	type ProductPerformance struct {
-		ProductID     uint    `json:"product_id"`
-		ProductName   string  `json:"product_name"`
-		ProductSKU    string  `json:"product_sku"`
-		CategoryName  string  `json:"category_name"`
-		UnitsSold     float64 `json:"units_sold"`
-		Revenue       float64 `json:"revenue"`
-		AvgPrice      float64 `json:"avg_price"`
-		OrderCount    int64   `json:"order_count"`
+		ProductID    uint    `json:"product_id"`
+		ProductName  string  `json:"product_name"`
+		ProductSKU   string  `json:"product_sku"`
+		CategoryName string  `json:"category_name"`
+		UnitsSold    float64 `json:"units_sold"`
+		Revenue      float64 `json:"revenue"`
+		AvgPrice     float64 `json:"avg_price"`
+		OrderCount   int64   `json:"order_count"`
 	}
 
 	var results []ProductPerformance
@@ -348,14 +348,14 @@ func PharmacyStockTurnover(c *gin.Context) {
 	from := time.Now().UTC().AddDate(0, 0, -days)
 
 	type StockTurnover struct {
-		ProductID     uint    `json:"product_id"`
-		ProductName   string  `json:"product_name"`
-		ProductSKU    string  `json:"product_sku"`
-		CategoryName  string  `json:"category_name"`
-		AvgStock      float64 `json:"avg_stock"`
-		UnitsSold     float64 `json:"units_sold"`
-		TurnoverRate  float64 `json:"turnover_rate"` // units_sold / avg_stock
-		DaysOfStock   float64 `json:"days_of_stock"` // avg_stock / (units_sold / days)
+		ProductID    uint    `json:"product_id"`
+		ProductName  string  `json:"product_name"`
+		ProductSKU   string  `json:"product_sku"`
+		CategoryName string  `json:"category_name"`
+		AvgStock     float64 `json:"avg_stock"`
+		UnitsSold    float64 `json:"units_sold"`
+		TurnoverRate float64 `json:"turnover_rate"` // units_sold / avg_stock
+		DaysOfStock  float64 `json:"days_of_stock"` // avg_stock / (units_sold / days)
 	}
 
 	var results []StockTurnover

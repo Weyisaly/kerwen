@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/location"
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 	"strings"

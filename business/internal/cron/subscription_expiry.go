@@ -1,8 +1,8 @@
 package cron
 
 import (
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/models/users"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/models/users"
 	"log"
 	"time"
 

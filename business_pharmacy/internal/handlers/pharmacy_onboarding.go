@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/users"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 
@@ -124,11 +124,11 @@ func PharmacyDocumentUpload(c *gin.Context) {
 	}
 
 	type docReq struct {
-		Type     vendors.VendorDocumentType `json:"type" form:"type" binding:"required"`
-		FileURL  string                     `json:"file_url" form:"file_url" binding:"required"`
-		FileName string                     `json:"file_name,omitempty" form:"file_name"`
-		MimeType string                     `json:"mime_type,omitempty" form:"mime_type"`
-		SizeBytes int64                     `json:"size_bytes,omitempty" form:"size_bytes"`
+		Type      vendors.VendorDocumentType `json:"type" form:"type" binding:"required"`
+		FileURL   string                     `json:"file_url" form:"file_url" binding:"required"`
+		FileName  string                     `json:"file_name,omitempty" form:"file_name"`
+		MimeType  string                     `json:"mime_type,omitempty" form:"mime_type"`
+		SizeBytes int64                      `json:"size_bytes,omitempty" form:"size_bytes"`
 	}
 	var req docReq
 	if err := utils.BindAny(c, &req); err != nil {
@@ -149,12 +149,12 @@ func PharmacyDocumentUpload(c *gin.Context) {
 	}
 
 	doc := vendors.VendorDocument{
-		ApplicationID:  app.ID,
-		Type:           req.Type,
-		FileURL:        req.FileURL,
-		FileName:       req.FileName,
-		MimeType:       req.MimeType,
-		SizeBytes:      req.SizeBytes,
+		ApplicationID:      app.ID,
+		Type:               req.Type,
+		FileURL:            req.FileURL,
+		FileName:           req.FileName,
+		MimeType:           req.MimeType,
+		SizeBytes:          req.SizeBytes,
 		VerificationStatus: vendors.VendorDocumentPending,
 	}
 

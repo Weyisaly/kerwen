@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/location"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 	"strings"
@@ -167,16 +167,16 @@ func GetDeliveryAgentOverview(c *gin.Context) {
 	base := geo.applyToDeliveryAgentQuery(database.DB, database.DB.Model(&users.DeliveryAgent{}))
 
 	var counts struct {
-		TotalAgents           int64 `json:"total_agents"`
-		AvailableCount        int64 `json:"available_count"`
-		UnavailableCount      int64 `json:"unavailable_count"`
-		IndependentCount      int64 `json:"independent_count"`
-		BusinessAffiliated    int64 `json:"business_affiliated_count"`
-		ExpiredDocuments      int64 `json:"expired_documents_count"`
-		NearExpiryDocuments   int64 `json:"near_expiry_documents_count"`
-		CommissionSubCount    int64 `json:"commission_subscription_count"`
-		MonthlySubCount       int64 `json:"monthly_subscription_count"`
-		SalarySubCount        int64 `json:"salary_subscription_count"`
+		TotalAgents         int64 `json:"total_agents"`
+		AvailableCount      int64 `json:"available_count"`
+		UnavailableCount    int64 `json:"unavailable_count"`
+		IndependentCount    int64 `json:"independent_count"`
+		BusinessAffiliated  int64 `json:"business_affiliated_count"`
+		ExpiredDocuments    int64 `json:"expired_documents_count"`
+		NearExpiryDocuments int64 `json:"near_expiry_documents_count"`
+		CommissionSubCount  int64 `json:"commission_subscription_count"`
+		MonthlySubCount     int64 `json:"monthly_subscription_count"`
+		SalarySubCount      int64 `json:"salary_subscription_count"`
 	}
 	if err := base.Select(`
 		COUNT(*) AS total_agents,
@@ -274,16 +274,16 @@ func GetDeliveryAgentOverview(c *gin.Context) {
 		Scan(&topAgents).Error
 
 	c.JSON(http.StatusOK, gin.H{
-		"currency_code":            conv.target,
-		"filters":                  gin.H{"geo": geo, "near_expiry_days": nearDays, "limit": limit},
-		"counts":                   counts,
-		"total_salary_obligation":  round2(totalSalary),
-		"by_status":                byStatus,
-		"by_vehicle_type":          byVehicle,
-		"by_country":               byCountry,
-		"by_city":                  byCity,
-		"by_rating":                byRating,
-		"top_agents":               topAgents,
+		"currency_code":           conv.target,
+		"filters":                 gin.H{"geo": geo, "near_expiry_days": nearDays, "limit": limit},
+		"counts":                  counts,
+		"total_salary_obligation": round2(totalSalary),
+		"by_status":               byStatus,
+		"by_vehicle_type":         byVehicle,
+		"by_country":              byCountry,
+		"by_city":                 byCity,
+		"by_rating":               byRating,
+		"top_agents":              topAgents,
 	})
 }
 

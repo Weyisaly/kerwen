@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/system"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/system"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,16 +13,16 @@ import (
 )
 
 type ipThreatStat struct {
-	ClientIP           string    `json:"client_ip"`
-	TotalRequests      int64     `json:"total_requests"`
-	DistinctPaths      int64     `json:"distinct_paths"`
-	Error404Count      int64     `json:"error_404_count,omitempty"`
-	AuthErrorCount     int64     `json:"auth_error_count,omitempty"`
-	RateLimit429Count  int64     `json:"rate_limit_429_count,omitempty"`
-	ServerError5xx     int64     `json:"server_error_5xx_count,omitempty"`
-	AvgLatencyMS       float64   `json:"avg_latency_ms,omitempty"`
-	RequestsPerMinute  float64   `json:"requests_per_minute,omitempty"`
-	LastSeenAt         time.Time `json:"last_seen_at"`
+	ClientIP          string    `json:"client_ip"`
+	TotalRequests     int64     `json:"total_requests"`
+	DistinctPaths     int64     `json:"distinct_paths"`
+	Error404Count     int64     `json:"error_404_count,omitempty"`
+	AuthErrorCount    int64     `json:"auth_error_count,omitempty"`
+	RateLimit429Count int64     `json:"rate_limit_429_count,omitempty"`
+	ServerError5xx    int64     `json:"server_error_5xx_count,omitempty"`
+	AvgLatencyMS      float64   `json:"avg_latency_ms,omitempty"`
+	RequestsPerMinute float64   `json:"requests_per_minute,omitempty"`
+	LastSeenAt        time.Time `json:"last_seen_at"`
 }
 
 type payloadProbeItem struct {
@@ -98,12 +98,12 @@ func GetSystemSecurityOverview(c *gin.Context) {
 
 	// 1. Overall Window Traffic & Error Summary
 	var summary struct {
-		TotalRequests    int64 `json:"total_requests"`
-		UniqueIPs        int64 `json:"unique_ips"`
-		Total404         int64 `json:"total_404"`
-		Total401And403   int64 `json:"total_401_403"`
-		Total429         int64 `json:"total_429"`
-		Total5xx         int64 `json:"total_5xx"`
+		TotalRequests  int64 `json:"total_requests"`
+		UniqueIPs      int64 `json:"unique_ips"`
+		Total404       int64 `json:"total_404"`
+		Total401And403 int64 `json:"total_401_403"`
+		Total429       int64 `json:"total_429"`
+		Total5xx       int64 `json:"total_5xx"`
 	}
 	if err := database.DB.Model(&system.ActivityLog{}).
 		Where("created_at >= ?", since).

@@ -3,6 +3,7 @@ module caravan
 go 1.25.0
 
 require (
+	caravan/shared v0.0.0
 	github.com/andybalholm/brotli v1.2.3
 	github.com/deepteams/webp v1.2.7
 	github.com/gin-gonic/gin v1.12.0
@@ -20,6 +21,7 @@ require (
 )
 
 require (
+	caravan/shared v0.0.0
 	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic v1.15.0 // indirect
@@ -59,3 +61,5 @@ require (
 	google.golang.org/protobuf v1.36.10 // indirect
 	gorm.io/driver/mysql v1.5.6 // indirect
 )
+
+replace caravan/shared => ../shared

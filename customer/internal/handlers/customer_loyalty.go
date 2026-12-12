@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -76,10 +76,10 @@ func RedeemLoyaltyPoints(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Points       int    `json:"points" binding:"required,gt=0"`
-		RewardType   string `json:"reward_type" binding:"required"` // DISCOUNT, PRODUCT, SHIPPING
-		RewardValue  string `json:"reward_value"`                   // Discount code, product ID, etc.
-		Description  string `json:"description"`
+		Points      int    `json:"points" binding:"required,gt=0"`
+		RewardType  string `json:"reward_type" binding:"required"` // DISCOUNT, PRODUCT, SHIPPING
+		RewardValue string `json:"reward_value"`                   // Discount code, product ID, etc.
+		Description string `json:"description"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -99,10 +99,10 @@ func RedeemLoyaltyPoints(c *gin.Context) {
 
 	// Validate reward type
 	validRewards := map[string]bool{
-		"DISCOUNT":    true,
-		"PRODUCT":     true,
-		"SHIPPING":    true,
-		"GIFT_CARD":   true,
+		"DISCOUNT":  true,
+		"PRODUCT":   true,
+		"SHIPPING":  true,
+		"GIFT_CARD": true,
 	}
 	if !validRewards[req.RewardType] {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid reward type"})
@@ -121,8 +121,8 @@ func RedeemLoyaltyPoints(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message":  "points redeemed successfully",
-		"loyalty":  loyaltyToResponse(loyalty, loyalty.GetTierConfig(), loyalty.GetProgressToNextTier()),
+		"message":     "points redeemed successfully",
+		"loyalty":     loyaltyToResponse(loyalty, loyalty.GetTierConfig(), loyalty.GetProgressToNextTier()),
 		"transaction": loyaltyTransactionToResponse(tx),
 	})
 }
@@ -143,11 +143,11 @@ func GetLoyaltyTiers(c *gin.Context) {
 	for _, tier := range tierOrder {
 		config := tiers[tier]
 		result = append(result, gin.H{
-			"tier":              string(tier),
-			"name":              config.Name,
-			"min_points":        config.MinPoints,
-			"cashback_percent":  config.CashbackPercent,
-			"benefits":          config.Benefits,
+			"tier":             string(tier),
+			"name":             config.Name,
+			"min_points":       config.MinPoints,
+			"cashback_percent": config.CashbackPercent,
+			"benefits":         config.Benefits,
 		})
 	}
 
@@ -168,12 +168,12 @@ func GetLoyaltyProgress(c *gin.Context) {
 	progress := loyalty.GetProgressToNextTier()
 
 	c.JSON(http.StatusOK, gin.H{
-		"current_tier":        string(loyalty.Tier),
-		"current_points":      loyalty.Points,
-		"cashback_percent":    loyalty.CashbackPercent,
-		"progress_percent":    progress,
-		"next_tier_at":        loyalty.NextTierAt,
-		"tier_benefits":       config.Benefits,
+		"current_tier":     string(loyalty.Tier),
+		"current_points":   loyalty.Points,
+		"cashback_percent": loyalty.CashbackPercent,
+		"progress_percent": progress,
+		"next_tier_at":     loyalty.NextTierAt,
+		"tier_benefits":    config.Benefits,
 	})
 }
 
@@ -191,11 +191,11 @@ func GetReferralInfo(c *gin.Context) {
 
 	config := users.DefaultReferralConfig()
 	stats["config"] = gin.H{
-		"referrer_points_per_referral": config.ReferrerPointsPerReferral,
-		"referred_points_on_signup":    config.ReferredPointsOnSignup,
+		"referrer_points_per_referral":  config.ReferrerPointsPerReferral,
+		"referred_points_on_signup":     config.ReferredPointsOnSignup,
 		"referred_discount_first_order": config.ReferredDiscountFirstOrder,
-		"min_order_amount":             config.MinOrderAmount,
-		"referral_validity_days":       config.ReferralValidityDays,
+		"min_order_amount":              config.MinOrderAmount,
+		"referral_validity_days":        config.ReferralValidityDays,
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": stats})
@@ -302,35 +302,35 @@ func GetReferredBy(c *gin.Context) {
 
 func loyaltyToResponse(l *users.CustomerLoyalty, config users.TierConfig, progress float64) gin.H {
 	return gin.H{
-		"id":                  l.ID,
-		"points":              l.Points,
-		"tier":                string(l.Tier),
-		"tier_name":           config.Name,
-		"cashback_percent":    l.CashbackPercent,
-		"total_spent":         l.TotalSpent,
-		"orders_count":        l.OrdersCount,
-		"progress_percent":    progress,
-		"next_tier_at":        l.NextTierAt,
-		"tier_benefits":       config.Benefits,
-		"referral_code":       l.ReferralCode,
-		"referral_count":      l.ReferralCount,
-		"referral_earned":     l.ReferralEarned,
-		"tier_updated_at":     l.TierUpdatedAt,
-		"created_at":          l.CreatedAt,
+		"id":               l.ID,
+		"points":           l.Points,
+		"tier":             string(l.Tier),
+		"tier_name":        config.Name,
+		"cashback_percent": l.CashbackPercent,
+		"total_spent":      l.TotalSpent,
+		"orders_count":     l.OrdersCount,
+		"progress_percent": progress,
+		"next_tier_at":     l.NextTierAt,
+		"tier_benefits":    config.Benefits,
+		"referral_code":    l.ReferralCode,
+		"referral_count":   l.ReferralCount,
+		"referral_earned":  l.ReferralEarned,
+		"tier_updated_at":  l.TierUpdatedAt,
+		"created_at":       l.CreatedAt,
 	}
 }
 
 func loyaltyTransactionToResponse(t *users.LoyaltyTransaction) gin.H {
 	return gin.H{
-		"id":               t.ID,
-		"type":             string(t.Type),
-		"points":           t.Points,
-		"balance_after":    t.BalanceAfter,
-		"reference_id":     t.ReferenceID,
-		"reference_type":   t.ReferenceType,
-		"description":      t.Description,
-		"expires_at":       t.ExpiresAt,
-		"created_at":       t.CreatedAt,
+		"id":             t.ID,
+		"type":           string(t.Type),
+		"points":         t.Points,
+		"balance_after":  t.BalanceAfter,
+		"reference_id":   t.ReferenceID,
+		"reference_type": t.ReferenceType,
+		"description":    t.Description,
+		"expires_at":     t.ExpiresAt,
+		"created_at":     t.CreatedAt,
 	}
 }
 
@@ -343,23 +343,23 @@ func referralToResponse(r users.CustomerReferral) gin.H {
 	}
 
 	return gin.H{
-		"id":                      r.ID,
-		"referral_code":           r.ReferralCode,
-		"status":                  string(r.Status),
-		"referred_name":           referredName,
-		"referred_phone":          referredPhone,
-		"referred_orders_count":   r.ReferredOrdersCount,
-		"referred_total_spent":    r.ReferredTotalSpent,
-		"min_order_amount":        r.MinOrderAmount,
-		"required_orders":         r.RequiredOrders,
-		"referrer_reward_points":  r.ReferrerRewardPoints,
-		"referrer_reward_amount":  r.ReferrerRewardAmount,
-		"referred_reward_points":  r.ReferredRewardPoints,
-		"referred_reward_amount":  r.ReferredRewardAmount,
-		"qualified_at":            r.QualifiedAt,
-		"rewarded_at":             r.RewardedAt,
-		"expires_at":              r.ExpiresAt,
-		"created_at":              r.CreatedAt,
+		"id":                     r.ID,
+		"referral_code":          r.ReferralCode,
+		"status":                 string(r.Status),
+		"referred_name":          referredName,
+		"referred_phone":         referredPhone,
+		"referred_orders_count":  r.ReferredOrdersCount,
+		"referred_total_spent":   r.ReferredTotalSpent,
+		"min_order_amount":       r.MinOrderAmount,
+		"required_orders":        r.RequiredOrders,
+		"referrer_reward_points": r.ReferrerRewardPoints,
+		"referrer_reward_amount": r.ReferrerRewardAmount,
+		"referred_reward_points": r.ReferredRewardPoints,
+		"referred_reward_amount": r.ReferredRewardAmount,
+		"qualified_at":           r.QualifiedAt,
+		"rewarded_at":            r.RewardedAt,
+		"expires_at":             r.ExpiresAt,
+		"created_at":             r.CreatedAt,
 	}
 }
 

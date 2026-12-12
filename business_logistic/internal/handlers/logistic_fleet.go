@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 	"strings"
@@ -200,7 +200,7 @@ func LogisticVehicleMaintenanceLog(c *gin.Context) {
 	}
 
 	type maintenanceReq struct {
-		Type        string  `json:"type" form:"type" binding:"required"`           // SERVICE, REPAIR, INSPECTION, TYRE_CHANGE, OIL_CHANGE
+		Type        string  `json:"type" form:"type" binding:"required"` // SERVICE, REPAIR, INSPECTION, TYRE_CHANGE, OIL_CHANGE
 		Mileage     int     `json:"mileage" form:"mileage" binding:"required,gte=0"`
 		Cost        float64 `json:"cost" form:"cost" binding:"gte=0"`
 		Vendor      string  `json:"vendor" form:"vendor"`
@@ -286,15 +286,15 @@ func LogisticVehicleStats(c *gin.Context) {
 
 	// TODO: Calculate actual stats from delivery calls, routes, etc.
 	stats := gin.H{
-		"vehicle_id":            v.ID,
-		"plate":                 v.Plate,
-		"total_deliveries":      0,
-		"total_distance_km":     0.0,
-		"total_fuel_consumed":   0.0,
+		"vehicle_id":             v.ID,
+		"plate":                  v.Plate,
+		"total_deliveries":       0,
+		"total_distance_km":      0.0,
+		"total_fuel_consumed":    0.0,
 		"total_maintenance_cost": 0.0,
-		"current_mileage":       v.CurrentMileage,
-		"utilization_rate":      0.0,
-		"average_speed_kmh":     0.0,
+		"current_mileage":        v.CurrentMileage,
+		"utilization_rate":       0.0,
+		"average_speed_kmh":      0.0,
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": stats})

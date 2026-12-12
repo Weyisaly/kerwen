@@ -1,7 +1,7 @@
 package cron
 
 import (
-	"caravan/pkg/models/system"
+	"caravan/shared/pkg/models/system"
 	"log"
 	"time"
 

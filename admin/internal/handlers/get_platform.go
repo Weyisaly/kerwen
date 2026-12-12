@@ -1,34 +1,50 @@
 package handlers
 
 import (
-	"caravan/pkg/models/ads"
-	"caravan/pkg/models/feedback"
-	"caravan/pkg/models/location"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/models/system"
+	"caravan/shared/pkg/models/ads"
+	"caravan/shared/pkg/models/feedback"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/models/system"
 
 	"github.com/gin-gonic/gin"
 )
 
 // ==================== Subscriptions ====================
 
-func GetSubscriptionPlan(c *gin.Context)               { getModelByID[subscriptions.SubscriptionPlan](c) }
-func GetBusinessSubscription(c *gin.Context)           { getModelByID[subscriptions.BusinessSubscription](c, "Business", "Plan", "Invoices") }
-func GetSubscriptionInvoice(c *gin.Context)            { getModelByID[subscriptions.SubscriptionInvoice](c, "Business", "Subscription", "Plan") }
-func GetDeliveryAgentSubscriptionPlan(c *gin.Context)  { getModelByID[subscriptions.DeliveryAgentSubscriptionPlan](c) }
-func GetDeliveryAgentSubscription(c *gin.Context)      { getModelByID[subscriptions.DeliveryAgentSubscription](c, "DeliveryAgent", "Plan", "Invoices") }
-func GetDeliveryAgentSubscriptionInvoice(c *gin.Context) { getModelByID[subscriptions.DeliveryAgentSubscriptionInvoice](c, "DeliveryAgent", "Subscription", "Plan") }
+func GetSubscriptionPlan(c *gin.Context) { getModelByID[subscriptions.SubscriptionPlan](c) }
+func GetBusinessSubscription(c *gin.Context) {
+	getModelByID[subscriptions.BusinessSubscription](c, "Business", "Plan", "Invoices")
+}
+func GetSubscriptionInvoice(c *gin.Context) {
+	getModelByID[subscriptions.SubscriptionInvoice](c, "Business", "Subscription", "Plan")
+}
+func GetDeliveryAgentSubscriptionPlan(c *gin.Context) {
+	getModelByID[subscriptions.DeliveryAgentSubscriptionPlan](c)
+}
+func GetDeliveryAgentSubscription(c *gin.Context) {
+	getModelByID[subscriptions.DeliveryAgentSubscription](c, "DeliveryAgent", "Plan", "Invoices")
+}
+func GetDeliveryAgentSubscriptionInvoice(c *gin.Context) {
+	getModelByID[subscriptions.DeliveryAgentSubscriptionInvoice](c, "DeliveryAgent", "Subscription", "Plan")
+}
 
 // ==================== Advertisements ====================
 
-func GetAdPlacement(c *gin.Context)   { getModelByID[ads.AdPlacement](c) }
-func GetAdvertisement(c *gin.Context) { getModelByID[ads.Advertisement](c, "Placement", "Placements", "AdvertiserBusiness", "TargetProduct", "TargetBusiness", "TargetCategory", "Country", "City") }
-func GetAdInteraction(c *gin.Context) { getModelByID[ads.AdInteraction](c, "Advertisement", "Placement") }
+func GetAdPlacement(c *gin.Context) { getModelByID[ads.AdPlacement](c) }
+func GetAdvertisement(c *gin.Context) {
+	getModelByID[ads.Advertisement](c, "Placement", "Placements", "AdvertiserBusiness", "TargetProduct", "TargetBusiness", "TargetCategory", "Country", "City")
+}
+func GetAdInteraction(c *gin.Context) {
+	getModelByID[ads.AdInteraction](c, "Advertisement", "Placement")
+}
 
 // ==================== Feedback ====================
 
-func GetReview(c *gin.Context)           { getModelByID[feedback.Review](c, "Product", "Business", "Driver", "Order", "Customer") }
+func GetReview(c *gin.Context) {
+	getModelByID[feedback.Review](c, "Product", "Business", "Driver", "Order", "Customer")
+}
 func GetPlatformFeedback(c *gin.Context) { getModelByID[feedback.PlatformFeedback](c) }
 
 // ==================== Location & Currencies ====================

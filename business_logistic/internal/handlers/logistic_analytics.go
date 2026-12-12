@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
@@ -75,29 +75,29 @@ func LogisticAnalyticsOverview(c *gin.Context) {
 		} `json:"period"`
 
 		// Delivery metrics
-		TotalOrders      int64   `json:"total_orders"`
-		CompletedOrders  int64   `json:"completed_orders"`
-		FailedOrders     int64   `json:"failed_orders"`
-		CancelledOrders  int64   `json:"cancelled_orders"`
-		CompletionRate   float64 `json:"completion_rate"`
-		FailureRate      float64 `json:"failure_rate"`
+		TotalOrders     int64   `json:"total_orders"`
+		CompletedOrders int64   `json:"completed_orders"`
+		FailedOrders    int64   `json:"failed_orders"`
+		CancelledOrders int64   `json:"cancelled_orders"`
+		CompletionRate  float64 `json:"completion_rate"`
+		FailureRate     float64 `json:"failure_rate"`
 
 		// Financial metrics
-		TotalRevenue     float64 `json:"total_revenue"`
-		TotalCommission  float64 `json:"total_commission"`
-		NetRevenue       float64 `json:"net_revenue"`
-		AvgOrderValue    float64 `json:"avg_order_value"`
-		NetMargin        float64 `json:"net_margin"`
+		TotalRevenue    float64 `json:"total_revenue"`
+		TotalCommission float64 `json:"total_commission"`
+		NetRevenue      float64 `json:"net_revenue"`
+		AvgOrderValue   float64 `json:"avg_order_value"`
+		NetMargin       float64 `json:"net_margin"`
 
 		// Operational metrics
 		AvgDeliveryTimeMin float64 `json:"avg_delivery_time_min"`
 		AvgDistanceKm      float64 `json:"avg_distance_km"`
 
 		// Customer metrics
-		UniqueCustomers  int64 `json:"unique_customers"`
-		NewCustomers     int64 `json:"new_customers"`
-		RepeatCustomers  int64 `json:"repeat_customers"`
-		RetentionRate    float64 `json:"retention_rate"`
+		UniqueCustomers int64   `json:"unique_customers"`
+		NewCustomers    int64   `json:"new_customers"`
+		RepeatCustomers int64   `json:"repeat_customers"`
+		RetentionRate   float64 `json:"retention_rate"`
 
 		// Fleet metrics
 		ActiveDrivers  int64 `json:"active_drivers"`
@@ -366,12 +366,12 @@ func LogisticAnalyticsTopEntities(c *gin.Context) {
 	switch entity {
 	case "drivers":
 		type DriverStat struct {
-			DriverID       uint    `json:"driver_id"`
-			DriverName     string  `json:"driver_name"`
+			DriverID        uint    `json:"driver_id"`
+			DriverName      string  `json:"driver_name"`
 			TotalDeliveries int64   `json:"total_deliveries"`
-			Completed      int64   `json:"completed"`
-			Revenue        float64 `json:"revenue"`
-			AvgRating      float64 `json:"avg_rating"`
+			Completed       int64   `json:"completed"`
+			Revenue         float64 `json:"revenue"`
+			AvgRating       float64 `json:"avg_rating"`
 		}
 		var stats []DriverStat
 		database.DB.Raw(`
@@ -403,11 +403,11 @@ func LogisticAnalyticsTopEntities(c *gin.Context) {
 
 	case "zones":
 		type ZoneStat struct {
-			ZoneID       uint    `json:"zone_id"`
-			ZoneName     string  `json:"zone_name"`
-			TotalDeliveries int64  `json:"total_deliveries"`
-			Completed    int64   `json:"completed"`
-			Revenue      float64 `json:"revenue"`
+			ZoneID          uint    `json:"zone_id"`
+			ZoneName        string  `json:"zone_name"`
+			TotalDeliveries int64   `json:"total_deliveries"`
+			Completed       int64   `json:"completed"`
+			Revenue         float64 `json:"revenue"`
 		}
 		var stats []ZoneStat
 		database.DB.Raw(`
@@ -427,11 +427,11 @@ func LogisticAnalyticsTopEntities(c *gin.Context) {
 
 		for _, s := range stats {
 			results = append(results, gin.H{
-				"zone_id":         s.ZoneID,
-				"zone_name":       s.ZoneName,
+				"zone_id":          s.ZoneID,
+				"zone_name":        s.ZoneName,
 				"total_deliveries": s.TotalDeliveries,
-				"completed":       s.Completed,
-				"revenue":         s.Revenue,
+				"completed":        s.Completed,
+				"revenue":          s.Revenue,
 			})
 		}
 
@@ -461,21 +461,21 @@ func LogisticAnalyticsTopEntities(c *gin.Context) {
 
 		for _, s := range stats {
 			results = append(results, gin.H{
-				"customer_id":      s.CustomerID,
-				"customer_name":    s.CustomerName,
-				"total_orders":     s.TotalOrders,
-				"total_revenue":    s.TotalRevenue,
-				"avg_order_value":  s.AvgOrderValue,
+				"customer_id":     s.CustomerID,
+				"customer_name":   s.CustomerName,
+				"total_orders":    s.TotalOrders,
+				"total_revenue":   s.TotalRevenue,
+				"avg_order_value": s.AvgOrderValue,
 			})
 		}
 
 	case "vehicles":
 		type VehicleStat struct {
-			VehicleID      uint    `json:"vehicle_id"`
-			Plate          string  `json:"plate"`
-			TotalDistance  float64 `json:"total_distance_km"`
+			VehicleID       uint    `json:"vehicle_id"`
+			Plate           string  `json:"plate"`
+			TotalDistance   float64 `json:"total_distance_km"`
 			TotalDeliveries int64   `json:"total_deliveries"`
-			Revenue        float64 `json:"revenue"`
+			Revenue         float64 `json:"revenue"`
 		}
 		var stats []VehicleStat
 		database.DB.Raw(`
@@ -512,17 +512,17 @@ func LogisticAnalyticsReportGenerate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		Name        string   `json:"name" form:"name" binding:"required"`
-		Description string   `json:"description,omitempty" form:"description"`
-		ReportType  string   `json:"report_type" form:"report_type" binding:"required"` // PERFORMANCE, FINANCIAL, OPERATIONAL, CUSTOMER, FLEET
-		PeriodStart string   `json:"period_start" form:"period_start" binding:"required"` // YYYY-MM-DD
-		PeriodEnd   string   `json:"period_end" form:"period_end" binding:"required"`
-		Dimensions  []string `json:"dimensions,omitempty" form:"dimensions"` // zone, driver, vehicle, customer, hour, day
-		Metrics     []string `json:"metrics,omitempty" form:"metrics"`
-		Filters     map[string]interface{} `json:"filters,omitempty" form:"filters"`
-		Format      string   `json:"format,omitempty" form:"format"` // JSON, CSV, PDF, EXCEL
-		IsRecurring bool     `json:"is_recurring" form:"is_recurring"`
-		CronSchedule string  `json:"cron_schedule,omitempty" form:"cron_schedule"`
+		Name         string                 `json:"name" form:"name" binding:"required"`
+		Description  string                 `json:"description,omitempty" form:"description"`
+		ReportType   string                 `json:"report_type" form:"report_type" binding:"required"`   // PERFORMANCE, FINANCIAL, OPERATIONAL, CUSTOMER, FLEET
+		PeriodStart  string                 `json:"period_start" form:"period_start" binding:"required"` // YYYY-MM-DD
+		PeriodEnd    string                 `json:"period_end" form:"period_end" binding:"required"`
+		Dimensions   []string               `json:"dimensions,omitempty" form:"dimensions"` // zone, driver, vehicle, customer, hour, day
+		Metrics      []string               `json:"metrics,omitempty" form:"metrics"`
+		Filters      map[string]interface{} `json:"filters,omitempty" form:"filters"`
+		Format       string                 `json:"format,omitempty" form:"format"` // JSON, CSV, PDF, EXCEL
+		IsRecurring  bool                   `json:"is_recurring" form:"is_recurring"`
+		CronSchedule string                 `json:"cron_schedule,omitempty" form:"cron_schedule"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -547,15 +547,15 @@ func LogisticAnalyticsReportGenerate(c *gin.Context) {
 	}
 
 	report := logistics.AnalyticsReport{
-		BusinessID:  businessID,
-		Name:        req.Name,
-		Description: req.Description,
-		ReportType:  req.ReportType,
-		PeriodStart: periodStart,
-		PeriodEnd:   periodEnd.Add(-24 * time.Hour),
-		Status:      logistics.ReportStatusPending,
-		Format:      format,
-		IsRecurring: req.IsRecurring,
+		BusinessID:   businessID,
+		Name:         req.Name,
+		Description:  req.Description,
+		ReportType:   req.ReportType,
+		PeriodStart:  periodStart,
+		PeriodEnd:    periodEnd.Add(-24 * time.Hour),
+		Status:       logistics.ReportStatusPending,
+		Format:       format,
+		IsRecurring:  req.IsRecurring,
 		CronSchedule: req.CronSchedule,
 	}
 	if len(req.Dimensions) > 0 {
@@ -594,8 +594,8 @@ func generateReport(reportID uint) {
 
 	now := time.Now()
 	database.DB.Model(&report).Updates(map[string]any{
-		"status":      logistics.ReportStatusRunning,
-		"started_at":  &now,
+		"status":     logistics.ReportStatusRunning,
+		"started_at": &now,
 	})
 
 	// Generate report data based on type
@@ -618,8 +618,8 @@ func generateReport(reportID uint) {
 
 	completedAt := time.Now()
 	updates := map[string]any{
-		"status":        logistics.ReportStatusCompleted,
-		"completed_at":  &completedAt,
+		"status":       logistics.ReportStatusCompleted,
+		"completed_at": &completedAt,
 	}
 
 	if err != nil {
@@ -841,16 +841,16 @@ func LogisticAnalyticsForecastCreate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		Name           string   `json:"name" form:"name" binding:"required"`
-		Description    string   `json:"description,omitempty" form:"description"`
-		Type           string   `json:"type" form:"type" binding:"required"` // DEMAND, DELIVERY_TIME, REVENUE, DRIVER_NEED, VEHICLE_NEED
-		Algorithm      string   `json:"algorithm" form:"algorithm"`           // XGBOOST, LIGHTGBM, PROPHET, ARIMA, LSTM
-		Framework      string   `json:"framework" form:"framework"`           // SKLEARN, TENSORFLOW, PYTORCH, CUSTOM
-		TrainingWindowDays int  `json:"training_window_days" form:"training_window_days"`
-		HorizonDays    int      `json:"horizon_days" form:"horizon_days"`
-		RetrainFrequency string  `json:"retrain_frequency" form:"retrain_frequency"` // DAILY, WEEKLY, MONTHLY
-		Features       []string `json:"features" form:"features"`
-		Target         string   `json:"target" form:"target" binding:"required"`
+		Name               string   `json:"name" form:"name" binding:"required"`
+		Description        string   `json:"description,omitempty" form:"description"`
+		Type               string   `json:"type" form:"type" binding:"required"` // DEMAND, DELIVERY_TIME, REVENUE, DRIVER_NEED, VEHICLE_NEED
+		Algorithm          string   `json:"algorithm" form:"algorithm"`          // XGBOOST, LIGHTGBM, PROPHET, ARIMA, LSTM
+		Framework          string   `json:"framework" form:"framework"`          // SKLEARN, TENSORFLOW, PYTORCH, CUSTOM
+		TrainingWindowDays int      `json:"training_window_days" form:"training_window_days"`
+		HorizonDays        int      `json:"horizon_days" form:"horizon_days"`
+		RetrainFrequency   string   `json:"retrain_frequency" form:"retrain_frequency"` // DAILY, WEEKLY, MONTHLY
+		Features           []string `json:"features" form:"features"`
+		Target             string   `json:"target" form:"target" binding:"required"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -918,15 +918,15 @@ func trainModel(modelID uint) {
 
 	now := time.Now()
 	database.DB.Model(&model).Updates(map[string]any{
-		"status":           logistics.ModelStatusReady,
-		"train_mae":        2.5,
-		"train_rmse":       3.2,
-		"train_mape":       8.5,
-		"val_mae":          3.1,
-		"val_rmse":         4.0,
-		"val_mape":         10.2,
-		"model_path":       fmt.Sprintf("s3://models/%d/model.pkl", model.ID),
-		"deployed_at":      &now,
+		"status":      logistics.ModelStatusReady,
+		"train_mae":   2.5,
+		"train_rmse":  3.2,
+		"train_mape":  8.5,
+		"val_mae":     3.1,
+		"val_rmse":    4.0,
+		"val_mape":    10.2,
+		"model_path":  fmt.Sprintf("s3://models/%d/model.pkl", model.ID),
+		"deployed_at": &now,
 	})
 }
 
@@ -1120,13 +1120,13 @@ func LogisticAnalyticsForecastAccuracy(c *gin.Context) {
 
 	count := float64(len(predictions))
 	c.JSON(http.StatusOK, gin.H{"data": gin.H{
-		"model_id":            modelID,
-		"total_predictions":   len(predictions),
-		"with_actuals":        count,
-		"mae":                 mae / count,
-		"rmse":                math.Sqrt(rmse / count),
-		"mape":                mape / count,
-		"coverage":            float64(withinCI) / count * 100,
-		"confidence_level":    95.0,
+		"model_id":          modelID,
+		"total_predictions": len(predictions),
+		"with_actuals":      count,
+		"mae":               mae / count,
+		"rmse":              math.Sqrt(rmse / count),
+		"mape":              mape / count,
+		"coverage":          float64(withinCI) / count * 100,
+		"confidence_level":  95.0,
 	}})
 }

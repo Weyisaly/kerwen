@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -106,12 +106,12 @@ func VendorAPIKeyCreate(c *gin.Context) {
 	c.JSON(http.StatusCreated, gin.H{
 		"message": "api key created",
 		"data": gin.H{
-			"id":      key.ID,
-			"name":    key.Name,
-			"key":     rawKey, // only returned on creation
-			"prefix":  key.KeyPrefix,
-			"scopes":  key.Scopes.Data(),
-			"active":  key.IsActive,
+			"id":     key.ID,
+			"name":   key.Name,
+			"key":    rawKey, // only returned on creation
+			"prefix": key.KeyPrefix,
+			"scopes": key.Scopes.Data(),
+			"active": key.IsActive,
 		},
 	})
 }
@@ -129,7 +129,7 @@ func VendorAPIKeyRevoke(c *gin.Context) {
 
 	now := time.Now().UTC()
 	if err := database.DB.Model(&key).Updates(map[string]any{
-		"is_active": false,
+		"is_active":  false,
 		"revoked_at": &now,
 	}).Error; err != nil {
 		utils.InternalError(c, err)

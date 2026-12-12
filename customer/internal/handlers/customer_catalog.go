@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/products"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -139,9 +139,9 @@ func ListBusinesses(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"data": items,
 		"meta": gin.H{
-			"page":       page,
-			"limit":      limit,
-			"total":      total,
+			"page":        page,
+			"limit":       limit,
+			"total":       total,
 			"total_pages": (total + int64(limit) - 1) / int64(limit),
 		},
 	})
@@ -194,7 +194,7 @@ func GetBusiness(c *gin.Context) {
 
 	response := businessToPublicDetail(&biz)
 	c.JSON(http.StatusOK, gin.H{
-		"business":  response,
+		"business":   response,
 		"categories": categories,
 	})
 }
@@ -296,24 +296,24 @@ func businessToPublicDetail(b *users.BusinessAccount) BusinessAccountPublicDetai
 
 // BusinessAccountPublicDetailResponse represents a business in detail view.
 type BusinessAccountPublicDetailResponse struct {
-	ID                   uint               `json:"id"`
-	Name                 string             `json:"name"`
-	Code                 string             `json:"code"`
-	Logo                 string             `json:"logo"`
-	Banner               string             `json:"banner"`
-	Description          string             `json:"description"`
-	Rating               float64            `json:"rating"`
-	ReviewCount          int                `json:"review_count"`
-	Status               string             `json:"status"`
-	IsVerified           bool               `json:"is_verified"`
-	Delivery             bool               `json:"delivery"`
-	B2B                  bool               `json:"b2b"`
-	Address              string             `json:"address"`
-	BusinessCategoryName string             `json:"business_category_name"`
+	ID                   uint                     `json:"id"`
+	Name                 string                   `json:"name"`
+	Code                 string                   `json:"code"`
+	Logo                 string                   `json:"logo"`
+	Banner               string                   `json:"banner"`
+	Description          string                   `json:"description"`
+	Rating               float64                  `json:"rating"`
+	ReviewCount          int                      `json:"review_count"`
+	Status               string                   `json:"status"`
+	IsVerified           bool                     `json:"is_verified"`
+	Delivery             bool                     `json:"delivery"`
+	B2B                  bool                     `json:"b2b"`
+	Address              string                   `json:"address"`
+	BusinessCategoryName string                   `json:"business_category_name"`
 	Categories           []users.BusinessCategory `json:"categories,omitempty"`
-	Latitude             float64            `json:"latitude"`
-	Longitude            float64            `json:"longitude"`
-	PrimaryPhone         string             `json:"primary_phone_number"`
+	Latitude             float64                  `json:"latitude"`
+	Longitude            float64                  `json:"longitude"`
+	PrimaryPhone         string                   `json:"primary_phone_number"`
 }
 
 // ==================== CATALOG: PRODUCTS ====================
@@ -389,13 +389,13 @@ func ListBusinessProducts(c *gin.Context) {
 	sortBy := c.DefaultQuery("sort", "name")
 	sortOrder := c.DefaultQuery("order", "asc")
 	validProductSorts := map[string]string{
-		"name":         "name",
-		"base_price":   "base_price",
-		"rating":       "rating",
-		"sale_count":   "sale_count",
-		"view_count":   "view_count",
-		"created_at":   "created_at",
-		"discount":     "discount_price",
+		"name":       "name",
+		"base_price": "base_price",
+		"rating":     "rating",
+		"sale_count": "sale_count",
+		"view_count": "view_count",
+		"created_at": "created_at",
+		"discount":   "discount_price",
 	}
 	if col, ok := validProductSorts[sortBy]; ok {
 		dir := "ASC"
@@ -474,68 +474,68 @@ func GetProduct(c *gin.Context) {
 
 // ProductListItem represents a product in list view.
 type ProductListItem struct {
-	ID                  uint                    `json:"id"`
-	Code                string                  `json:"code"`
-	SKU                 string                  `json:"sku,omitempty"`
-	Barcode             string                  `json:"barcode,omitempty"`
-	Name                string                  `json:"name"`
-	Slug                string                  `json:"slug"`
-	ShortDescription    string                  `json:"short_description,omitempty"`
-	MainImage           string                  `json:"main_image,omitempty"`
-	Images              []string                `json:"images,omitempty"`
-	VideoURL            string                  `json:"video_url,omitempty"`
-	Unit                string                  `json:"unit"`
-	BasePrice           float64                 `json:"base_price"`
-	DiscountPrice       *float64                `json:"discount_price,omitempty"`
-	EffectivePrice      float64                 `json:"effective_price"`
-	CurrencyCode        string                  `json:"currency_code"`
-	VatPercent          float64                 `json:"vat_percent"`
-	IsB2B               bool                    `json:"is_b2b"`
-	IsFeatured          bool                    `json:"is_featured"`
-	IsAvailable         bool                    `json:"is_available"`
-	StockQuantity       float64                 `json:"stock_quantity"`
-	MinStockAlert       float64                 `json:"min_stock_alert"`
-	AllowOutOfStock     bool                    `json:"allow_out_of_stock_purchase"`
-	Rating              float64                 `json:"rating"`
-	ReviewCount         int                     `json:"review_count"`
-	SaleCount           int64                   `json:"sale_count"`
-	ViewCount           int64                   `json:"view_count"`
-	CategoryID          uint                    `json:"category_id"`
-	CategoryName        string                  `json:"category_name,omitempty"`
-	BrandID             *uint                   `json:"brand_id,omitempty"`
-	BrandName           string                  `json:"brand_name,omitempty"`
-	PreparationTimeMin  int                     `json:"preparation_time_min,omitempty"`
-	RequiresPrescription bool                   `json:"requires_prescription"`
-	HasVariants         bool                    `json:"has_variants"`
-	Variants            []ProductVariantListItem `json:"variants,omitempty"`
-	IsDiscountActive    bool                    `json:"is_discount_active"`
-	DiscountEndsAt      *time.Time              `json:"discount_ends_at,omitempty"`
+	ID                   uint                     `json:"id"`
+	Code                 string                   `json:"code"`
+	SKU                  string                   `json:"sku,omitempty"`
+	Barcode              string                   `json:"barcode,omitempty"`
+	Name                 string                   `json:"name"`
+	Slug                 string                   `json:"slug"`
+	ShortDescription     string                   `json:"short_description,omitempty"`
+	MainImage            string                   `json:"main_image,omitempty"`
+	Images               []string                 `json:"images,omitempty"`
+	VideoURL             string                   `json:"video_url,omitempty"`
+	Unit                 string                   `json:"unit"`
+	BasePrice            float64                  `json:"base_price"`
+	DiscountPrice        *float64                 `json:"discount_price,omitempty"`
+	EffectivePrice       float64                  `json:"effective_price"`
+	CurrencyCode         string                   `json:"currency_code"`
+	VatPercent           float64                  `json:"vat_percent"`
+	IsB2B                bool                     `json:"is_b2b"`
+	IsFeatured           bool                     `json:"is_featured"`
+	IsAvailable          bool                     `json:"is_available"`
+	StockQuantity        float64                  `json:"stock_quantity"`
+	MinStockAlert        float64                  `json:"min_stock_alert"`
+	AllowOutOfStock      bool                     `json:"allow_out_of_stock_purchase"`
+	Rating               float64                  `json:"rating"`
+	ReviewCount          int                      `json:"review_count"`
+	SaleCount            int64                    `json:"sale_count"`
+	ViewCount            int64                    `json:"view_count"`
+	CategoryID           uint                     `json:"category_id"`
+	CategoryName         string                   `json:"category_name,omitempty"`
+	BrandID              *uint                    `json:"brand_id,omitempty"`
+	BrandName            string                   `json:"brand_name,omitempty"`
+	PreparationTimeMin   int                      `json:"preparation_time_min,omitempty"`
+	RequiresPrescription bool                     `json:"requires_prescription"`
+	HasVariants          bool                     `json:"has_variants"`
+	Variants             []ProductVariantListItem `json:"variants,omitempty"`
+	IsDiscountActive     bool                     `json:"is_discount_active"`
+	DiscountEndsAt       *time.Time               `json:"discount_ends_at,omitempty"`
 }
 
 // ProductVariantListItem represents a variant in list view.
 type ProductVariantListItem struct {
-	ID            uint     `json:"id"`
-	Code          string   `json:"code"`
-	Name          string   `json:"name"`
-	SKU           string   `json:"sku,omitempty"`
-	Barcode       string   `json:"barcode,omitempty"`
-	BasePrice     float64  `json:"base_price"`
-	DiscountPrice *float64 `json:"discount_price,omitempty"`
-	EffectivePrice float64 `json:"effective_price"`
-	StockQuantity float64  `json:"stock_quantity"`
-	IsAvailable   bool     `json:"is_available"`
-	Attributes    map[string]any `json:"attributes,omitempty"`
+	ID             uint           `json:"id"`
+	Code           string         `json:"code"`
+	Name           string         `json:"name"`
+	SKU            string         `json:"sku,omitempty"`
+	Barcode        string         `json:"barcode,omitempty"`
+	BasePrice      float64        `json:"base_price"`
+	DiscountPrice  *float64       `json:"discount_price,omitempty"`
+	EffectivePrice float64        `json:"effective_price"`
+	StockQuantity  float64        `json:"stock_quantity"`
+	IsAvailable    bool           `json:"is_available"`
+	Attributes     map[string]any `json:"attributes,omitempty"`
 }
 
 // ProductDetailItem represents a product in detail view.
 type ProductDetailItem struct {
 	ProductListItem
-	Description        string                     `json:"description,omitempty"`
-	FullDescription    string                     `json:"full_description,omitempty"`
-	Attributes         map[string]any             `json:"attributes,omitempty"`
-	AllVariants        []ProductVariantListItem   `json:"all_variants,omitempty"`
+	Description          string                      `json:"description,omitempty"`
+	FullDescription      string                      `json:"full_description,omitempty"`
+	Attributes           map[string]any              `json:"attributes,omitempty"`
+	AllVariants          []ProductVariantListItem    `json:"all_variants,omitempty"`
 	AdditionalCategories []products.CategoryListItem `json:"additional_categories,omitempty"`
-	Business           *BusinessListItem          `json:"business,omitempty"`
+	Business             *BusinessListItem           `json:"business,omitempty"`
 }
 
 // enrichProductListItem adds computed fields for list view.
@@ -592,17 +592,17 @@ func enrichProductListItem(p products.Product, now time.Time) ProductListItem {
 		for _, v := range p.Variants {
 			if v.IsActive && !v.DeletedAt.Valid {
 				variants = append(variants, ProductVariantListItem{
-					ID:              v.ID,
-					Code:            v.SKU, // ProductVariant uses SKU as code
-					Name:            v.Name,
-					SKU:             v.SKU,
-					Barcode:         v.Barcode,
-					BasePrice:       v.Price,
-					DiscountPrice:   v.DiscountPrice,
-					EffectivePrice:  v.EffectivePriceAt(now),
-					StockQuantity:   v.StockQuantity,
-					IsAvailable:     v.IsActive,
-					Attributes:      v.Attributes.Data(),
+					ID:             v.ID,
+					Code:           v.SKU, // ProductVariant uses SKU as code
+					Name:           v.Name,
+					SKU:            v.SKU,
+					Barcode:        v.Barcode,
+					BasePrice:      v.Price,
+					DiscountPrice:  v.DiscountPrice,
+					EffectivePrice: v.EffectivePriceAt(now),
+					StockQuantity:  v.StockQuantity,
+					IsAvailable:    v.IsActive,
+					Attributes:     v.Attributes.Data(),
 				})
 			}
 		}
@@ -624,23 +624,23 @@ func enrichProductDetail(p products.Product, now time.Time) ProductDetailItem {
 
 	if p.Business != nil {
 		detail.Business = &BusinessListItem{
-			ID:                   p.Business.ID,
-			Name:                 p.Business.Name,
-			Code:                 p.Business.Code,
-			Logo:                 p.Business.Logo,
-			Banner:               p.Business.Banner,
-			Description:          p.Business.Description,
-			Rating:               p.Business.Rating,
-			ReviewCount:          p.Business.ReviewCount,
-			Status:               string(p.Business.Status),
-			IsVerified:           p.Business.IsVerified,
-			Delivery:             p.Business.Delivery,
-			B2B:                  p.Business.B2B,
-			Address:              p.Business.Address,
-			Latitude:             p.Business.Latitude,
-			Longitude:            p.Business.Longitude,
-			PrimaryPhone:         p.Business.PrimaryPhoneNumber,
-			IsOpen:               p.Business.IsOpen,
+			ID:           p.Business.ID,
+			Name:         p.Business.Name,
+			Code:         p.Business.Code,
+			Logo:         p.Business.Logo,
+			Banner:       p.Business.Banner,
+			Description:  p.Business.Description,
+			Rating:       p.Business.Rating,
+			ReviewCount:  p.Business.ReviewCount,
+			Status:       string(p.Business.Status),
+			IsVerified:   p.Business.IsVerified,
+			Delivery:     p.Business.Delivery,
+			B2B:          p.Business.B2B,
+			Address:      p.Business.Address,
+			Latitude:     p.Business.Latitude,
+			Longitude:    p.Business.Longitude,
+			PrimaryPhone: p.Business.PrimaryPhoneNumber,
+			IsOpen:       p.Business.IsOpen,
 		}
 	}
 
@@ -650,17 +650,17 @@ func enrichProductDetail(p products.Product, now time.Time) ProductDetailItem {
 		for _, v := range p.Variants {
 			if v.IsActive && !v.DeletedAt.Valid {
 				variants = append(variants, ProductVariantListItem{
-					ID:              v.ID,
-					Code:            v.SKU, // ProductVariant uses SKU as code
-					Name:            v.Name,
-					SKU:             v.SKU,
-					Barcode:         v.Barcode,
-					BasePrice:       v.Price,
-					DiscountPrice:   v.DiscountPrice,
-					EffectivePrice:  v.EffectivePriceAt(now),
-					StockQuantity:   v.StockQuantity,
-					IsAvailable:     v.IsActive,
-					Attributes:      v.Attributes.Data(),
+					ID:             v.ID,
+					Code:           v.SKU, // ProductVariant uses SKU as code
+					Name:           v.Name,
+					SKU:            v.SKU,
+					Barcode:        v.Barcode,
+					BasePrice:      v.Price,
+					DiscountPrice:  v.DiscountPrice,
+					EffectivePrice: v.EffectivePriceAt(now),
+					StockQuantity:  v.StockQuantity,
+					IsAvailable:    v.IsActive,
+					Attributes:     v.Attributes.Data(),
 				})
 			}
 		}
@@ -756,7 +756,7 @@ func GetSearchSuggestions(c *gin.Context) {
 	database.DB.Model(&products.Product{}).
 		Where("deleted_at IS NULL AND status IN ('APPROVED', 'ACTIVE') AND is_active = TRUE").
 		Where("name % ?", query).
-		Order("similarity(name, '" + query + "') DESC").
+		Order("similarity(name, '"+query+"') DESC").
 		Limit(5).
 		Pluck("name", &productNames)
 
@@ -765,7 +765,7 @@ func GetSearchSuggestions(c *gin.Context) {
 	database.DB.Model(&users.BusinessAccount{}).
 		Where("deleted_at IS NULL AND status = ?", users.BusinessStatusActive).
 		Where("name % ?", query).
-		Order("similarity(name, '" + query + "') DESC").
+		Order("similarity(name, '"+query+"') DESC").
 		Limit(5).
 		Pluck("name", &businessNames)
 

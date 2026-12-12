@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/vendors"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/vendors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -169,14 +169,14 @@ func CafeProductPerformanceReport(c *gin.Context) {
 	}
 
 	type ProductPerformance struct {
-		ProductID     uint    `json:"product_id"`
-		ProductName   string  `json:"product_name"`
-		ProductSKU    string  `json:"product_sku"`
-		CategoryName  string  `json:"category_name"`
-		UnitsSold     float64 `json:"units_sold"`
-		Revenue       float64 `json:"revenue"`
-		AvgPrice      float64 `json:"avg_price"`
-		OrderCount    int64   `json:"order_count"`
+		ProductID    uint    `json:"product_id"`
+		ProductName  string  `json:"product_name"`
+		ProductSKU   string  `json:"product_sku"`
+		CategoryName string  `json:"category_name"`
+		UnitsSold    float64 `json:"units_sold"`
+		Revenue      float64 `json:"revenue"`
+		AvgPrice     float64 `json:"avg_price"`
+		OrderCount   int64   `json:"order_count"`
 	}
 
 	var results []ProductPerformance
@@ -235,14 +235,14 @@ func CafeEarningsReport(c *gin.Context) {
 	}
 
 	type EarningsReport struct {
-		Period         string  `json:"period"`
-		TotalEarned    float64 `json:"total_earned"`
+		Period          string  `json:"period"`
+		TotalEarned     float64 `json:"total_earned"`
 		TotalCommission float64 `json:"total_commission"`
-		NetEarnings    float64 `json:"net_earnings"`
-		PendingAmount  float64 `json:"pending_amount"`
-		PayableAmount  float64 `json:"payable_amount"`
-		PaidAmount     float64 `json:"paid_amount"`
-		ByStatus       map[string]struct {
+		NetEarnings     float64 `json:"net_earnings"`
+		PendingAmount   float64 `json:"pending_amount"`
+		PayableAmount   float64 `json:"payable_amount"`
+		PaidAmount      float64 `json:"paid_amount"`
+		ByStatus        map[string]struct {
 			Amount float64 `json:"amount"`
 			Count  int64   `json:"count"`
 		} `json:"by_status"`
@@ -348,14 +348,14 @@ func CafeStockTurnover(c *gin.Context) {
 	from := time.Now().UTC().AddDate(0, 0, -days)
 
 	type StockTurnover struct {
-		ProductID     uint    `json:"product_id"`
-		ProductName   string  `json:"product_name"`
-		ProductSKU    string  `json:"product_sku"`
-		CategoryName  string  `json:"category_name"`
-		AvgStock      float64 `json:"avg_stock"`
-		UnitsSold     float64 `json:"units_sold"`
-		TurnoverRate  float64 `json:"turnover_rate"` // units_sold / avg_stock
-		DaysOfStock   float64 `json:"days_of_stock"` // avg_stock / (units_sold / days)
+		ProductID    uint    `json:"product_id"`
+		ProductName  string  `json:"product_name"`
+		ProductSKU   string  `json:"product_sku"`
+		CategoryName string  `json:"category_name"`
+		AvgStock     float64 `json:"avg_stock"`
+		UnitsSold    float64 `json:"units_sold"`
+		TurnoverRate float64 `json:"turnover_rate"` // units_sold / avg_stock
+		DaysOfStock  float64 `json:"days_of_stock"` // avg_stock / (units_sold / days)
 	}
 
 	var results []StockTurnover

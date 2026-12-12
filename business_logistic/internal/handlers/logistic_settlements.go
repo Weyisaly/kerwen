@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"gorm.io/datatypes"
 	"net/http"
 	"strings"
@@ -74,9 +74,9 @@ func LogisticSettlementGenerate(c *gin.Context) {
 
 	var req struct {
 		DriverID    uint   `json:"driver_id" form:"driver_id" binding:"required"`
-		Type        string `json:"type" form:"type" binding:"required"` // DAILY, WEEKLY, BIWEEKLY, MONTHLY
+		Type        string `json:"type" form:"type" binding:"required"`                 // DAILY, WEEKLY, BIWEEKLY, MONTHLY
 		PeriodStart string `json:"period_start" form:"period_start" binding:"required"` // YYYY-MM-DD
-		PeriodEnd   string `json:"period_end" form:"period_end" binding:"required"`       // YYYY-MM-DD
+		PeriodEnd   string `json:"period_end" form:"period_end" binding:"required"`     // YYYY-MM-DD
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -187,11 +187,11 @@ func LogisticSettlementPayout(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		Method          string `json:"method" form:"method" binding:"required"` // BANK_TRANSFER, CASH, WALLET, CARD
-		Reference       string `json:"reference,omitempty" form:"reference"`
-		AccountTitle    string `json:"account_title,omitempty" form:"account_title"`
-		AccountNumber   string `json:"account_number,omitempty" form:"account_number"`
-		BankName        string `json:"bank_name,omitempty" form:"bank_name"`
+		Method        string `json:"method" form:"method" binding:"required"` // BANK_TRANSFER, CASH, WALLET, CARD
+		Reference     string `json:"reference,omitempty" form:"reference"`
+		AccountTitle  string `json:"account_title,omitempty" form:"account_title"`
+		AccountNumber string `json:"account_number,omitempty" form:"account_number"`
+		BankName      string `json:"bank_name,omitempty" form:"bank_name"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -423,18 +423,18 @@ func LogisticSettlementFinancialSummary(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
-			"period_from":       from.Format("2006-01-02"),
-			"period_to":         to.Format("2006-01-02"),
-			"total_settlements": len(settlements),
-			"total_net_payout":  totalNetPayout,
-			"total_gross":       totalGross,
-			"total_commission":  totalCommission,
+			"period_from":          from.Format("2006-01-02"),
+			"period_to":            to.Format("2006-01-02"),
+			"total_settlements":    len(settlements),
+			"total_net_payout":     totalNetPayout,
+			"total_gross":          totalGross,
+			"total_commission":     totalCommission,
 			"total_cash_collected": totalCashCollected,
-			"total_deliveries":  totalDeliveries,
-			"total_completed":   totalCompleted,
-			"total_failed":      totalFailed,
-			"platform_margin":   totalCommission,
-			"top_drivers":       topDrivers,
+			"total_deliveries":     totalDeliveries,
+			"total_completed":      totalCompleted,
+			"total_failed":         totalFailed,
+			"platform_margin":      totalCommission,
+			"top_drivers":          topDrivers,
 		},
 	})
 }

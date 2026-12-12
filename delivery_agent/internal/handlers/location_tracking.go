@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
 	"caravan/pkg/integration/delivery"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -96,25 +96,25 @@ func DeliveryAgentGetTracking(c *gin.Context) {
 		var driver users.DeliveryAgent
 		if err := database.DB.Select("latitude, longitude, updated_at").First(&driver, *call.DriverID).Error; err == nil {
 			location = gin.H{
-				"latitude":  driver.Latitude,
-				"longitude": driver.Longitude,
+				"latitude":   driver.Latitude,
+				"longitude":  driver.Longitude,
 				"updated_at": driver.UpdatedAt,
 			}
 		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"delivery_id":   call.ID,
-		"code":          call.Code,
-		"status":        call.Status,
-		"driver_id":     call.DriverID,
-		"driver_name":   call.Driver.Name,
-		"pickup":        gin.H{"lat": call.PickupLatitude, "lng": call.PickupLongitude, "address": call.Address},
-		"destination":   gin.H{"lat": call.DestLatitude, "lng": call.DestLongitude, "address": call.DestAddress},
+		"delivery_id":      call.ID,
+		"code":             call.Code,
+		"status":           call.Status,
+		"driver_id":        call.DriverID,
+		"driver_name":      call.Driver.Name,
+		"pickup":           gin.H{"lat": call.PickupLatitude, "lng": call.PickupLongitude, "address": call.Address},
+		"destination":      gin.H{"lat": call.DestLatitude, "lng": call.DestLongitude, "address": call.DestAddress},
 		"current_location": location,
-		"distance_km":   call.DistanceKm,
-		"weight_kg":     call.WeightKg,
-		"updated_at":    call.UpdatedAt,
+		"distance_km":      call.DistanceKm,
+		"weight_kg":        call.WeightKg,
+		"updated_at":       call.UpdatedAt,
 	})
 }
 
@@ -156,14 +156,14 @@ func DeliveryAgentNavigation(c *gin.Context) {
 	// In production, integrate with OSRM, GraphHopper, or Google Maps for turn-by-turn
 	// For now, return basic straight-line navigation
 	c.JSON(http.StatusOK, gin.H{
-		"delivery_id":   call.ID,
-		"target_type":   targetType,
-		"target":        gin.H{"lat": targetLat, "lng": targetLng},
-		"current":       gin.H{"lat": agent.Latitude, "lng": agent.Longitude},
-		"distance_km":   distance,
-		"bearing_deg":   bearing,
+		"delivery_id":        call.ID,
+		"target_type":        targetType,
+		"target":             gin.H{"lat": targetLat, "lng": targetLng},
+		"current":            gin.H{"lat": agent.Latitude, "lng": agent.Longitude},
+		"distance_km":        distance,
+		"bearing_deg":        bearing,
 		"estimated_time_min": int(distance / 30.0 * 60), // Assume 30 km/h average
-		"navigation_url": fmt.Sprintf("https://www.google.com/maps/dir/?api=1&destination=%f,%f", targetLat, targetLng),
+		"navigation_url":     fmt.Sprintf("https://www.google.com/maps/dir/?api=1&destination=%f,%f", targetLat, targetLng),
 	})
 }
 
@@ -172,8 +172,8 @@ func DeliveryAgentGeofenceAlert(c *gin.Context) {
 	agentID := middleware.GetUserID(c)
 
 	var req struct {
-		DeliveryID uint   `json:"delivery_id" binding:"required"`
-		EventType  string `json:"event_type" binding:"required"` // ENTER_PICKUP, EXIT_PICKUP, ENTER_DELIVERY, EXIT_DELIVERY
+		DeliveryID uint    `json:"delivery_id" binding:"required"`
+		EventType  string  `json:"event_type" binding:"required"` // ENTER_PICKUP, EXIT_PICKUP, ENTER_DELIVERY, EXIT_DELIVERY
 		Latitude   float64 `json:"latitude" binding:"required"`
 		Longitude  float64 `json:"longitude" binding:"required"`
 	}

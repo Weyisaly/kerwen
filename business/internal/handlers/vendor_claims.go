@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -85,7 +85,7 @@ func VendorClaimResolve(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type resolveReq struct {
-		Status string `json:"status" binding:"required"` // APPROVED or REJECTED
+		Status string   `json:"status" binding:"required"` // APPROVED or REJECTED
 		Amount *float64 `json:"amount,omitempty" form:"amount"`
 	}
 	var req resolveReq
@@ -109,7 +109,7 @@ func VendorClaimResolve(c *gin.Context) {
 
 	now := time.Now().UTC()
 	updates := map[string]any{
-		"status":     req.Status,
+		"status":      req.Status,
 		"resolved_at": &now,
 	}
 	if req.Amount != nil {

@@ -1,13 +1,13 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/feedback"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/products"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/feedback"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"time"
 

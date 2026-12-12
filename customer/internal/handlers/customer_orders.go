@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -63,9 +63,9 @@ func ListOrders(c *gin.Context) {
 	sortBy := c.DefaultQuery("sort", "created_at")
 	sortOrder := c.DefaultQuery("order", "desc")
 	validSorts := map[string]string{
-		"created_at": "created_at",
+		"created_at":   "created_at",
 		"total_amount": "total_amount",
-		"status":     "status",
+		"status":       "status",
 	}
 	if col, ok := validSorts[sortBy]; ok {
 		dir := "ASC"
@@ -198,12 +198,12 @@ func GetOrderTimeline(c *gin.Context) {
 	items := make([]OrderTimelineItem, 0, len(history))
 	for _, h := range history {
 		items = append(items, OrderTimelineItem{
-			ID:               h.ID,
-			Status:           string(h.Status),
-			PreviousStatus:   "", // Not available in model
-			Notes:            h.Comment,
-			ChangedBy:        h.ChangedByEmployeeID,
-			CreatedAt:        h.OccurredAt,
+			ID:             h.ID,
+			Status:         string(h.Status),
+			PreviousStatus: "", // Not available in model
+			Notes:          h.Comment,
+			ChangedBy:      h.ChangedByEmployeeID,
+			CreatedAt:      h.OccurredAt,
 		})
 	}
 
@@ -280,11 +280,11 @@ func CancelOrder(c *gin.Context) {
 
 	// Add to status history
 	history := orders.OrderStatusHistory{
-		OrderID:              order.ID,
-		Status:               orders.StatusCancelled,
-		Comment:              req.Reason,
-		ChangedByEmployeeID:  &customerID,
-		OccurredAt:           now,
+		OrderID:             order.ID,
+		Status:              orders.StatusCancelled,
+		Comment:             req.Reason,
+		ChangedByEmployeeID: &customerID,
+		OccurredAt:          now,
 	}
 	database.DB.Create(&history)
 
@@ -433,7 +433,7 @@ func GetOrderInvoice(c *gin.Context) {
 			ID:   order.BusinessID,
 			Name: order.Business.Name,
 		},
-		Items:         make([]InvoiceItem, 0, len(order.Items)),
+		Items:          make([]InvoiceItem, 0, len(order.Items)),
 		SubtotalAmount: order.SubtotalAmount,
 		DiscountAmount: order.DiscountAmount,
 		DeliveryFee:    order.DeliveryFee,
@@ -444,8 +444,8 @@ func GetOrderInvoice(c *gin.Context) {
 
 	if order.Branch != nil {
 		invoice.Branch = &BranchInvoiceInfo{
-			ID:   order.Branch.ID,
-			Name: order.Branch.Name,
+			ID:      order.Branch.ID,
+			Name:    order.Branch.Name,
 			Address: order.Branch.Address,
 		}
 	}
@@ -502,10 +502,10 @@ func RateOrder(c *gin.Context) {
 	}
 
 	var req struct {
-		BusinessRating  int    `json:"business_rating" binding:"required,min=1,max=5"`
-		ProductRatings  map[uint]int `json:"product_ratings"` // product_id -> rating
-		DeliveryRating  *int   `json:"delivery_rating"`
-		Comment         string `json:"comment"`
+		BusinessRating int          `json:"business_rating" binding:"required,min=1,max=5"`
+		ProductRatings map[uint]int `json:"product_ratings"` // product_id -> rating
+		DeliveryRating *int         `json:"delivery_rating"`
+		Comment        string       `json:"comment"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -562,108 +562,108 @@ func TipDeliveryAgent(c *gin.Context) {
 
 // OrderListItem represents an order in list view.
 type OrderListItem struct {
-	ID              uint      `json:"id"`
-	Code            string    `json:"code"`
-	OrderNumber     string    `json:"order_number"`
-	Status          string    `json:"status"`
-	OrderType       string    `json:"order_type"`
-	TotalAmount     float64   `json:"total_amount"`
-	CurrencyCode    string    `json:"currency_code"`
-	ItemCount       int       `json:"item_count"`
-	BusinessID      uint      `json:"business_id"`
-	BusinessName    string    `json:"business_name"`
-	BusinessLogo    string    `json:"business_logo"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              uint       `json:"id"`
+	Code            string     `json:"code"`
+	OrderNumber     string     `json:"order_number"`
+	Status          string     `json:"status"`
+	OrderType       string     `json:"order_type"`
+	TotalAmount     float64    `json:"total_amount"`
+	CurrencyCode    string     `json:"currency_code"`
+	ItemCount       int        `json:"item_count"`
+	BusinessID      uint       `json:"business_id"`
+	BusinessName    string     `json:"business_name"`
+	BusinessLogo    string     `json:"business_logo"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 	EstimatedReady  *time.Time `json:"estimated_ready_time,omitempty"`
-	DeliveryAgentID *uint     `json:"delivery_agent_id,omitempty"`
-	CanCancel       bool      `json:"can_cancel"`
-	CanReorder      bool      `json:"can_reorder"`
-	CanRate         bool      `json:"can_rate"`
+	DeliveryAgentID *uint      `json:"delivery_agent_id,omitempty"`
+	CanCancel       bool       `json:"can_cancel"`
+	CanReorder      bool       `json:"can_reorder"`
+	CanRate         bool       `json:"can_rate"`
 }
 
 // OrderDetailItem represents an order in detail view.
 type OrderDetailItem struct {
 	OrderListItem
-	CustomerName      string                    `json:"customer_name"`
-	CustomerPhone     string                    `json:"customer_phone"`
-	Address           string                    `json:"address"`
-	DeliveryInstructions string                 `json:"delivery_instructions,omitempty"`
-	Latitude          float64                   `json:"latitude,omitempty"`
-	Longitude         float64                   `json:"longitude,omitempty"`
-	Branch            *BranchInfo               `json:"branch,omitempty"`
-	Employee          *EmployeeInfo             `json:"employee,omitempty"`
-	DeliveryAgent     *DeliveryAgentInfo        `json:"delivery_agent,omitempty"`
-	DeliveryAddress   *AddressInfo              `json:"delivery_address,omitempty"`
-	SubtotalAmount    float64                   `json:"subtotal_amount"`
-	DiscountAmount    float64                   `json:"discount_amount"`
-	DeliveryFee       float64                   `json:"delivery_fee"`
-	DoorstepFee       float64                   `json:"doorstep_fee"`
-	IsDoorstepDelivery bool                     `json:"is_doorstep_delivery"`
-	PaymentMethod     string                    `json:"payment_method"`
-	PaymentStatus     string                    `json:"payment_status"`
-	IsPaid            bool                      `json:"is_paid"`
-	PaidAt            *time.Time                `json:"paid_at,omitempty"`
-	Items             []OrderItemDetail         `json:"items"`
-	StatusHistory     []OrderTimelineItem       `json:"status_history"`
-	CourierProofPhoto string                    `json:"courier_proof_photo,omitempty"`
-	CancelReason      string                    `json:"cancel_reason,omitempty"`
-	CancelledAt       *time.Time                `json:"cancelled_at,omitempty"`
-	CompletedAt       *time.Time                `json:"completed_at,omitempty"`
-	CustomerNotes     string                    `json:"customer_notes,omitempty"`
+	CustomerName         string              `json:"customer_name"`
+	CustomerPhone        string              `json:"customer_phone"`
+	Address              string              `json:"address"`
+	DeliveryInstructions string              `json:"delivery_instructions,omitempty"`
+	Latitude             float64             `json:"latitude,omitempty"`
+	Longitude            float64             `json:"longitude,omitempty"`
+	Branch               *BranchInfo         `json:"branch,omitempty"`
+	Employee             *EmployeeInfo       `json:"employee,omitempty"`
+	DeliveryAgent        *DeliveryAgentInfo  `json:"delivery_agent,omitempty"`
+	DeliveryAddress      *AddressInfo        `json:"delivery_address,omitempty"`
+	SubtotalAmount       float64             `json:"subtotal_amount"`
+	DiscountAmount       float64             `json:"discount_amount"`
+	DeliveryFee          float64             `json:"delivery_fee"`
+	DoorstepFee          float64             `json:"doorstep_fee"`
+	IsDoorstepDelivery   bool                `json:"is_doorstep_delivery"`
+	PaymentMethod        string              `json:"payment_method"`
+	PaymentStatus        string              `json:"payment_status"`
+	IsPaid               bool                `json:"is_paid"`
+	PaidAt               *time.Time          `json:"paid_at,omitempty"`
+	Items                []OrderItemDetail   `json:"items"`
+	StatusHistory        []OrderTimelineItem `json:"status_history"`
+	CourierProofPhoto    string              `json:"courier_proof_photo,omitempty"`
+	CancelReason         string              `json:"cancel_reason,omitempty"`
+	CancelledAt          *time.Time          `json:"cancelled_at,omitempty"`
+	CompletedAt          *time.Time          `json:"completed_at,omitempty"`
+	CustomerNotes        string              `json:"customer_notes,omitempty"`
 }
 
 // OrderItemDetail represents an order item in detail view.
 type OrderItemDetail struct {
-	ID              uint    `json:"id"`
-	ProductID       *uint   `json:"product_id,omitempty"`
-	VariantID       *uint   `json:"variant_id,omitempty"`
-	ProductName     string  `json:"product_name"`
-	ProductSKU      string  `json:"product_sku,omitempty"`
-	VariantName     string  `json:"variant_name,omitempty"`
-	Unit            string  `json:"unit"`
-	Quantity        float64 `json:"quantity"`
-	UnitPrice       float64 `json:"unit_price"`
-	TotalPrice      float64 `json:"total_price"`
-	CurrencyCode    string  `json:"currency_code"`
-	OriginalUnitPrice *float64 `json:"original_unit_price,omitempty"`
-	OriginalCurrency  *string  `json:"original_currency,omitempty"`
-	ExchangeRate     *float64 `json:"exchange_rate,omitempty"`
-	RateAsOf         *time.Time `json:"rate_as_of,omitempty"`
-	Status           string  `json:"status,omitempty"` // For kitchen items
+	ID                uint       `json:"id"`
+	ProductID         *uint      `json:"product_id,omitempty"`
+	VariantID         *uint      `json:"variant_id,omitempty"`
+	ProductName       string     `json:"product_name"`
+	ProductSKU        string     `json:"product_sku,omitempty"`
+	VariantName       string     `json:"variant_name,omitempty"`
+	Unit              string     `json:"unit"`
+	Quantity          float64    `json:"quantity"`
+	UnitPrice         float64    `json:"unit_price"`
+	TotalPrice        float64    `json:"total_price"`
+	CurrencyCode      string     `json:"currency_code"`
+	OriginalUnitPrice *float64   `json:"original_unit_price,omitempty"`
+	OriginalCurrency  *string    `json:"original_currency,omitempty"`
+	ExchangeRate      *float64   `json:"exchange_rate,omitempty"`
+	RateAsOf          *time.Time `json:"rate_as_of,omitempty"`
+	Status            string     `json:"status,omitempty"` // For kitchen items
 }
 
 // OrderTimelineItem represents a status change event.
 type OrderTimelineItem struct {
-	ID               uint      `json:"id"`
-	Status           string    `json:"status"`
-	PreviousStatus   string    `json:"previous_status,omitempty"`
-	Notes            string    `json:"notes,omitempty"`
-	ChangedBy        *uint     `json:"changed_by,omitempty"`
-	CreatedAt        time.Time `json:"created_at"`
+	ID             uint      `json:"id"`
+	Status         string    `json:"status"`
+	PreviousStatus string    `json:"previous_status,omitempty"`
+	Notes          string    `json:"notes,omitempty"`
+	ChangedBy      *uint     `json:"changed_by,omitempty"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // OrderInvoice represents an order invoice.
 type OrderInvoice struct {
-	OrderNumber     string            `json:"order_number"`
-	OrderCode       string            `json:"order_code"`
-	CreatedAt       time.Time         `json:"created_at"`
-	Status          string            `json:"status"`
-	OrderType       string            `json:"order_type"`
-	PaymentMethod   string            `json:"payment_method"`
-	PaymentStatus   string            `json:"payment_status"`
-	CustomerName    string            `json:"customer_name"`
-	CustomerPhone   string            `json:"customer_phone"`
-	Address         string            `json:"address"`
-	Business        BusinessInvoiceInfo `json:"business"`
-	Branch          *BranchInvoiceInfo  `json:"branch,omitempty"`
-	Items           []InvoiceItem      `json:"items"`
-	SubtotalAmount  float64            `json:"subtotal_amount"`
-	DiscountAmount  float64            `json:"discount_amount"`
-	DeliveryFee     float64            `json:"delivery_fee"`
-	DoorstepFee     float64            `json:"doorstep_fee"`
-	TotalAmount     float64            `json:"total_amount"`
-	CurrencyCode    string            `json:"currency_code"`
+	OrderNumber    string              `json:"order_number"`
+	OrderCode      string              `json:"order_code"`
+	CreatedAt      time.Time           `json:"created_at"`
+	Status         string              `json:"status"`
+	OrderType      string              `json:"order_type"`
+	PaymentMethod  string              `json:"payment_method"`
+	PaymentStatus  string              `json:"payment_status"`
+	CustomerName   string              `json:"customer_name"`
+	CustomerPhone  string              `json:"customer_phone"`
+	Address        string              `json:"address"`
+	Business       BusinessInvoiceInfo `json:"business"`
+	Branch         *BranchInvoiceInfo  `json:"branch,omitempty"`
+	Items          []InvoiceItem       `json:"items"`
+	SubtotalAmount float64             `json:"subtotal_amount"`
+	DiscountAmount float64             `json:"discount_amount"`
+	DeliveryFee    float64             `json:"delivery_fee"`
+	DoorstepFee    float64             `json:"doorstep_fee"`
+	TotalAmount    float64             `json:"total_amount"`
+	CurrencyCode   string              `json:"currency_code"`
 }
 
 // BusinessInvoiceInfo represents business info in invoice.
@@ -707,21 +707,21 @@ type EmployeeInfo struct {
 
 // DeliveryAgentInfo represents delivery agent info.
 type DeliveryAgentInfo struct {
-	ID       uint    `json:"id"`
-	Name     string  `json:"name"`
-	Phone    string  `json:"phone"`
-	Avatar   string  `json:"avatar,omitempty"`
-	Vehicle  string  `json:"vehicle,omitempty"`
-	Rating   float64 `json:"rating"`
+	ID      uint    `json:"id"`
+	Name    string  `json:"name"`
+	Phone   string  `json:"phone"`
+	Avatar  string  `json:"avatar,omitempty"`
+	Vehicle string  `json:"vehicle,omitempty"`
+	Rating  float64 `json:"rating"`
 }
 
 // AddressInfo represents address info.
 type AddressInfo struct {
-	ID          uint   `json:"id"`
-	Title       string `json:"title"`
-	AddressLine string `json:"address_line"`
-	City        string `json:"city,omitempty"`
-	District    string `json:"district,omitempty"`
+	ID               uint   `json:"id"`
+	Title            string `json:"title"`
+	AddressLine      string `json:"address_line"`
+	City             string `json:"city,omitempty"`
+	District         string `json:"district,omitempty"`
 	FormattedAddress string `json:"formatted_address"`
 }
 
@@ -792,33 +792,33 @@ func enrichOrderDetail(o orders.Order) OrderDetailItem {
 			origCurrency = *item.OriginalCurrency
 		}
 		items = append(items, OrderItemDetail{
-			ID:                 item.ID,
-			ProductID:          item.ProductID,
-			VariantID:          item.VariantID,
-			ProductName:        item.ProductName,
-			ProductSKU:         item.ProductSKU,
-			VariantName:        item.VariantName,
-			Unit:               item.Unit,
-			Quantity:           item.Quantity,
-			UnitPrice:          item.UnitPrice,
-			TotalPrice:         item.TotalPrice,
-			CurrencyCode:       currencyCode,
-			OriginalUnitPrice:  item.OriginalUnitPrice,
-			OriginalCurrency:   &origCurrency,
-			ExchangeRate:       item.ExchangeRate,
-			RateAsOf:           item.RateAsOf,
+			ID:                item.ID,
+			ProductID:         item.ProductID,
+			VariantID:         item.VariantID,
+			ProductName:       item.ProductName,
+			ProductSKU:        item.ProductSKU,
+			VariantName:       item.VariantName,
+			Unit:              item.Unit,
+			Quantity:          item.Quantity,
+			UnitPrice:         item.UnitPrice,
+			TotalPrice:        item.TotalPrice,
+			CurrencyCode:      currencyCode,
+			OriginalUnitPrice: item.OriginalUnitPrice,
+			OriginalCurrency:  &origCurrency,
+			ExchangeRate:      item.ExchangeRate,
+			RateAsOf:          item.RateAsOf,
 		})
 	}
 
 	history := make([]OrderTimelineItem, 0, len(o.StatusHistory))
 	for _, h := range o.StatusHistory {
 		history = append(history, OrderTimelineItem{
-			ID:               h.ID,
-			Status:           string(h.Status),
-			PreviousStatus:   "", // Not available in model
-			Notes:            h.Comment,
-			ChangedBy:        h.ChangedByEmployeeID,
-			CreatedAt:        h.OccurredAt,
+			ID:             h.ID,
+			Status:         string(h.Status),
+			PreviousStatus: "", // Not available in model
+			Notes:          h.Comment,
+			ChangedBy:      h.ChangedByEmployeeID,
+			CreatedAt:      h.OccurredAt,
 		})
 	}
 
@@ -856,9 +856,9 @@ func enrichOrderDetail(o orders.Order) OrderDetailItem {
 	var deliveryAddress *AddressInfo
 	if o.DeliveryAddress != nil {
 		deliveryAddress = &AddressInfo{
-			ID:              o.DeliveryAddress.ID,
-			Title:           o.DeliveryAddress.Title,
-			AddressLine:     o.DeliveryAddress.AddressLine,
+			ID:               o.DeliveryAddress.ID,
+			Title:            o.DeliveryAddress.Title,
+			AddressLine:      o.DeliveryAddress.AddressLine,
 			FormattedAddress: buildFormattedAddress(*o.DeliveryAddress),
 		}
 		if o.DeliveryAddress.City != nil {
@@ -870,33 +870,33 @@ func enrichOrderDetail(o orders.Order) OrderDetailItem {
 	}
 
 	return OrderDetailItem{
-		OrderListItem:       base,
-		CustomerName:        o.CustomerName,
-		CustomerPhone:       o.CustomerPhone,
-		Address:             o.Address,
+		OrderListItem:        base,
+		CustomerName:         o.CustomerName,
+		CustomerPhone:        o.CustomerPhone,
+		Address:              o.Address,
 		DeliveryInstructions: o.DeliveryInstructions,
-		Latitude:            o.Latitude,
-		Longitude:           o.Longitude,
-		Branch:              branch,
-		Employee:            employee,
-		DeliveryAgent:       deliveryAgent,
-		DeliveryAddress:     deliveryAddress,
-		SubtotalAmount:      o.SubtotalAmount,
-		DiscountAmount:      o.DiscountAmount,
-		DeliveryFee:         o.DeliveryFee,
-		DoorstepFee:         o.DoorstepFee,
-		IsDoorstepDelivery:  o.IsDoorstepDelivery,
-		PaymentMethod:       o.PaymentMethod,
-		PaymentStatus:       string(o.PaymentStatus),
-		IsPaid:              o.IsPaid,
-		PaidAt:              o.PaidAt,
-		Items:               items,
-		StatusHistory:       history,
-		CourierProofPhoto:   o.CourierProofPhoto,
-		CancelReason:        o.CancelReason,
-		CancelledAt:         o.CancelledAt,
-		CompletedAt:         o.CompletedAt,
-		CustomerNotes:       o.CustomerNotes,
+		Latitude:             o.Latitude,
+		Longitude:            o.Longitude,
+		Branch:               branch,
+		Employee:             employee,
+		DeliveryAgent:        deliveryAgent,
+		DeliveryAddress:      deliveryAddress,
+		SubtotalAmount:       o.SubtotalAmount,
+		DiscountAmount:       o.DiscountAmount,
+		DeliveryFee:          o.DeliveryFee,
+		DoorstepFee:          o.DoorstepFee,
+		IsDoorstepDelivery:   o.IsDoorstepDelivery,
+		PaymentMethod:        o.PaymentMethod,
+		PaymentStatus:        string(o.PaymentStatus),
+		IsPaid:               o.IsPaid,
+		PaidAt:               o.PaidAt,
+		Items:                items,
+		StatusHistory:        history,
+		CourierProofPhoto:    o.CourierProofPhoto,
+		CancelReason:         o.CancelReason,
+		CancelledAt:          o.CancelledAt,
+		CompletedAt:          o.CompletedAt,
+		CustomerNotes:        o.CustomerNotes,
 	}
 }
 

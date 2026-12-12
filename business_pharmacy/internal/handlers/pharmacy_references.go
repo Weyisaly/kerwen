@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/location"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"

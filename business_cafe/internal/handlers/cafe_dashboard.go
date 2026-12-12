@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/feedback"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/products"
-	"caravan/pkg/models/vendors"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/feedback"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/models/vendors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -108,9 +108,9 @@ func CafeSalesTrend(c *gin.Context) {
 	startDate := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, -days+1)
 
 	type dailyStat struct {
-		Date         string  `json:"date"`
-		Orders       int64   `json:"orders"`
-		Revenue      float64 `json:"revenue"`
+		Date          string  `json:"date"`
+		Orders        int64   `json:"orders"`
+		Revenue       float64 `json:"revenue"`
 		AvgOrderValue float64 `json:"avg_order_value"`
 	}
 

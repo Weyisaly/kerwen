@@ -3,8 +3,8 @@ package main
 import (
 	"bufio"
 	"caravan/internal/router"
-	"caravan/pkg/cache"
-	"caravan/pkg/database"
+	"caravan/shared/pkg/cache"
+	"caravan/shared/pkg/database"
 	"context"
 	"errors"
 	"log"

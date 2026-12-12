@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -89,24 +89,24 @@ func CreateGroupOrder(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		BranchID                   *uint   `json:"branch_id"`
-		Name                       string  `json:"name" binding:"required"`
-		Description                string  `json:"description"`
-		Type                       string  `json:"type" binding:"required"` // OFFICE, FRIENDS, FAMILY, EVENT, BULK_BUY
-		MinParticipants            int     `json:"min_participants" binding:"required,gte=2"`
-		MaxParticipants            int     `json:"max_participants" binding:"required,gte=2"`
-		OrderDeadline              *string `json:"order_deadline"`
-		AutoSubmit                 bool    `json:"auto_submit"`
-		DeliveryType               string  `json:"delivery_type" binding:"required"` // DELIVERY, PICKUP
-		DeliveryAddressID          *uint   `json:"delivery_address_id"`
-		DeliveryInstructions       string  `json:"delivery_instructions"`
-		DeliveryTimeWindowStart    *string `json:"delivery_time_window_start"`
-		DeliveryTimeWindowEnd      *string `json:"delivery_time_window_end"`
-		PaymentMethod              string  `json:"payment_method"` // SPLIT, CREATOR_PAYS, COLLECTOR_PAYS
-		CollectorID                *uint   `json:"collector_id"`
-		GroupDiscountPercent       float64 `json:"group_discount_percent"`
-		GroupDiscountMinOrders     int     `json:"group_discount_min_orders"`
-		CurrencyCode               string  `json:"currency_code"`
+		BranchID                *uint   `json:"branch_id"`
+		Name                    string  `json:"name" binding:"required"`
+		Description             string  `json:"description"`
+		Type                    string  `json:"type" binding:"required"` // OFFICE, FRIENDS, FAMILY, EVENT, BULK_BUY
+		MinParticipants         int     `json:"min_participants" binding:"required,gte=2"`
+		MaxParticipants         int     `json:"max_participants" binding:"required,gte=2"`
+		OrderDeadline           *string `json:"order_deadline"`
+		AutoSubmit              bool    `json:"auto_submit"`
+		DeliveryType            string  `json:"delivery_type" binding:"required"` // DELIVERY, PICKUP
+		DeliveryAddressID       *uint   `json:"delivery_address_id"`
+		DeliveryInstructions    string  `json:"delivery_instructions"`
+		DeliveryTimeWindowStart *string `json:"delivery_time_window_start"`
+		DeliveryTimeWindowEnd   *string `json:"delivery_time_window_end"`
+		PaymentMethod           string  `json:"payment_method"` // SPLIT, CREATOR_PAYS, COLLECTOR_PAYS
+		CollectorID             *uint   `json:"collector_id"`
+		GroupDiscountPercent    float64 `json:"group_discount_percent"`
+		GroupDiscountMinOrders  int     `json:"group_discount_min_orders"`
+		CurrencyCode            string  `json:"currency_code"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -165,24 +165,24 @@ func CreateGroupOrder(c *gin.Context) {
 	}
 
 	groupReq := orders.CreateGroupOrderRequest{
-		BranchID:                   req.BranchID,
-		Name:                       req.Name,
-		Description:                req.Description,
-		Type:                       orders.GroupOrderType(strings.ToUpper(req.Type)),
-		MinParticipants:            req.MinParticipants,
-		MaxParticipants:            req.MaxParticipants,
-		OrderDeadline:              deadline,
-		AutoSubmit:                 req.AutoSubmit,
-		DeliveryType:               orders.OrderType(req.DeliveryType),
-		DeliveryAddressID:          req.DeliveryAddressID,
-		DeliveryInstructions:       req.DeliveryInstructions,
-		DeliveryTimeWindowStart:    windowStart,
-		DeliveryTimeWindowEnd:      windowEnd,
-		PaymentMethod:              req.PaymentMethod,
-		CollectorID:                req.CollectorID,
-		GroupDiscountPercent:       req.GroupDiscountPercent,
-		GroupDiscountMinOrders:     req.GroupDiscountMinOrders,
-		CurrencyCode:               req.CurrencyCode,
+		BranchID:                req.BranchID,
+		Name:                    req.Name,
+		Description:             req.Description,
+		Type:                    orders.GroupOrderType(strings.ToUpper(req.Type)),
+		MinParticipants:         req.MinParticipants,
+		MaxParticipants:         req.MaxParticipants,
+		OrderDeadline:           deadline,
+		AutoSubmit:              req.AutoSubmit,
+		DeliveryType:            orders.OrderType(req.DeliveryType),
+		DeliveryAddressID:       req.DeliveryAddressID,
+		DeliveryInstructions:    req.DeliveryInstructions,
+		DeliveryTimeWindowStart: windowStart,
+		DeliveryTimeWindowEnd:   windowEnd,
+		PaymentMethod:           req.PaymentMethod,
+		CollectorID:             req.CollectorID,
+		GroupDiscountPercent:    req.GroupDiscountPercent,
+		GroupDiscountMinOrders:  req.GroupDiscountMinOrders,
+		CurrencyCode:            req.CurrencyCode,
 	}
 
 	group, err := orders.CreateGroupOrder(database.DB, customerID, 0, groupReq)
@@ -211,10 +211,10 @@ func AddItemToGroupOrder(c *gin.Context) {
 	}
 
 	var req struct {
-		ProductID  uint    `json:"product_id" binding:"required"`
-		VariantID  *uint   `json:"variant_id"`
-		Quantity   float64 `json:"quantity" binding:"required,gt=0"`
-		Notes      string  `json:"notes"`
+		ProductID  uint           `json:"product_id" binding:"required"`
+		VariantID  *uint          `json:"variant_id"`
+		Quantity   float64        `json:"quantity" binding:"required,gt=0"`
+		Notes      string         `json:"notes"`
 		Attributes map[string]any `json:"attributes"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -265,8 +265,8 @@ func UpdateGroupOrderItem(c *gin.Context) {
 	}
 
 	var req struct {
-		Quantity   *float64 `json:"quantity"`
-		Notes      *string  `json:"notes"`
+		Quantity   *float64       `json:"quantity"`
+		Notes      *string        `json:"notes"`
 		Attributes map[string]any `json:"attributes"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -537,33 +537,33 @@ func groupOrderToResponse(g *orders.GroupOrder) gin.H {
 	}
 
 	return gin.H{
-		"id":                       g.ID,
-		"code":                     g.Code,
-		"name":                     g.Name,
-		"description":              g.Description,
-		"type":                     string(g.Type),
-		"status":                   string(g.Status),
-		"creator_id":               g.CreatorID,
-		"creator_name":             creatorName,
-		"business_id":              g.BusinessID,
-		"business_name":            businessName,
-		"min_participants":         g.MinParticipants,
-		"max_participants":         g.MaxParticipants,
-		"total_participants":       g.TotalParticipants,
-		"order_deadline":           deadline,
-		"auto_submit":              g.AutoSubmit,
-		"delivery_type":            string(g.DeliveryType),
-		"payment_method":           g.PaymentMethod,
-		"group_discount_percent":   g.GroupDiscountPercent,
+		"id":                        g.ID,
+		"code":                      g.Code,
+		"name":                      g.Name,
+		"description":               g.Description,
+		"type":                      string(g.Type),
+		"status":                    string(g.Status),
+		"creator_id":                g.CreatorID,
+		"creator_name":              creatorName,
+		"business_id":               g.BusinessID,
+		"business_name":             businessName,
+		"min_participants":          g.MinParticipants,
+		"max_participants":          g.MaxParticipants,
+		"total_participants":        g.TotalParticipants,
+		"order_deadline":            deadline,
+		"auto_submit":               g.AutoSubmit,
+		"delivery_type":             string(g.DeliveryType),
+		"payment_method":            g.PaymentMethod,
+		"group_discount_percent":    g.GroupDiscountPercent,
 		"group_discount_min_orders": g.GroupDiscountMinOrders,
-		"total_items":              g.TotalItems,
-		"subtotal_amount":          g.SubtotalAmount,
-		"discount_amount":          g.DiscountAmount,
-		"delivery_fee":             g.DeliveryFee,
-		"total_amount":             g.TotalAmount,
-		"currency_code":            g.CurrencyCode,
-		"created_at":               g.CreatedAt,
-		"updated_at":               g.UpdatedAt,
+		"total_items":               g.TotalItems,
+		"subtotal_amount":           g.SubtotalAmount,
+		"discount_amount":           g.DiscountAmount,
+		"delivery_fee":              g.DeliveryFee,
+		"total_amount":              g.TotalAmount,
+		"currency_code":             g.CurrencyCode,
+		"created_at":                g.CreatedAt,
+		"updated_at":                g.UpdatedAt,
 	}
 }
 
@@ -616,20 +616,20 @@ func participantToResponse(p *orders.GroupOrderParticipant) gin.H {
 	}
 
 	return gin.H{
-		"id":                 p.ID,
-		"customer_id":        p.CustomerID,
-		"customer_name":      customerName,
-		"customer_phone":     customerPhone,
-		"role":               string(p.Role),
-		"status":             p.Status,
-		"has_paid":           p.HasPaid,
-		"paid_amount":        p.PaidAmount,
-		"owed_amount":        p.OwedAmount,
-		"payment_method":     p.PaymentMethod,
+		"id":                  p.ID,
+		"customer_id":         p.CustomerID,
+		"customer_name":       customerName,
+		"customer_phone":      customerPhone,
+		"role":                string(p.Role),
+		"status":              p.Status,
+		"has_paid":            p.HasPaid,
+		"paid_amount":         p.PaidAmount,
+		"owed_amount":         p.OwedAmount,
+		"payment_method":      p.PaymentMethod,
 		"delivery_address_id": p.DeliveryAddressID,
-		"notify_on_updates":  p.NotifyOnUpdates,
-		"notify_on_deadline": p.NotifyOnDeadline,
-		"created_at":         p.CreatedAt,
+		"notify_on_updates":   p.NotifyOnUpdates,
+		"notify_on_deadline":  p.NotifyOnDeadline,
+		"created_at":          p.CreatedAt,
 	}
 }
 
@@ -644,19 +644,19 @@ func groupOrderItemToResponse(item *orders.GroupOrderItem) gin.H {
 	}
 
 	return gin.H{
-		"id":              item.ID,
-		"participant_id":  item.ParticipantID,
-		"product_id":      item.ProductID,
-		"product_name":    productName,
-		"variant_id":      item.VariantID,
-		"variant_name":    variantName,
-		"quantity":        item.Quantity,
-		"unit_price":      item.UnitPrice,
-		"total_price":     item.TotalPrice,
-		"currency_code":   item.CurrencyCode,
-		"notes":           item.Notes,
-		"attributes":      item.Attributes.Data(),
-		"status":          item.Status,
-		"created_at":      item.CreatedAt,
+		"id":             item.ID,
+		"participant_id": item.ParticipantID,
+		"product_id":     item.ProductID,
+		"product_name":   productName,
+		"variant_id":     item.VariantID,
+		"variant_name":   variantName,
+		"quantity":       item.Quantity,
+		"unit_price":     item.UnitPrice,
+		"total_price":    item.TotalPrice,
+		"currency_code":  item.CurrencyCode,
+		"notes":          item.Notes,
+		"attributes":     item.Attributes.Data(),
+		"status":         item.Status,
+		"created_at":     item.CreatedAt,
 	}
 }

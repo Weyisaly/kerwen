@@ -1,14 +1,15 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/datatypes"
 )
 
 // ---------------------------------------------------------------
@@ -49,7 +50,7 @@ func PharmacyStaffRoleCreate(c *gin.Context) {
 		BusinessID:  businessID,
 		Name:        req.Name,
 		Description: req.Description,
-		Permissions: req.Permissions,
+		Permissions: datatypes.NewJSONType(req.Permissions),
 		IsActive:    true,
 		IsDefault:   false,
 	}

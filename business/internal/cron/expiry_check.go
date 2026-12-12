@@ -1,10 +1,10 @@
 package cron
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/models/products"
-	"caravan/pkg/models/users"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/models/users"
 	"context"
 	"log"
 	"time"
@@ -75,14 +75,14 @@ func createExpiryAlert(db *gorm.DB, businessID uint, productID uint, productName
 	}
 
 	notif := notifications.Notification{
-		BusinessID:  &businessID,
-		Type:        "EXPIRY_ALERT",
-		Title:       title,
-		Body:        body,
-		Priority:    priority,
-		ReferenceID: &productID,
+		BusinessID:    &businessID,
+		Type:          "EXPIRY_ALERT",
+		Title:         title,
+		Body:          body,
+		Priority:      priority,
+		ReferenceID:   &productID,
 		ReferenceType: stringPtr("PRODUCT"),
-		IsSent:      false,
+		IsSent:        false,
 	}
 	db.Create(&notif)
 
@@ -119,14 +119,14 @@ func createReorderAlert(db *gorm.DB, businessID uint, productID uint, productNam
 	}
 
 	notif := notifications.Notification{
-		BusinessID:  &businessID,
-		Type:        "REORDER_ALERT",
-		Title:       title,
-		Body:        body,
-		Priority:    priority,
-		ReferenceID: &productID,
+		BusinessID:    &businessID,
+		Type:          "REORDER_ALERT",
+		Title:         title,
+		Body:          body,
+		Priority:      priority,
+		ReferenceID:   &productID,
 		ReferenceType: stringPtr("PRODUCT"),
-		IsSent:      false,
+		IsSent:        false,
 	}
 	db.Create(&notif)
 

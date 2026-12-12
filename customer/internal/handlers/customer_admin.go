@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/analytics"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/analytics"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"

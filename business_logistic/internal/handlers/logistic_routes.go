@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -66,23 +66,23 @@ func LogisticRouteOptimize(c *gin.Context) {
 
 	// Create optimization job
 	job := logistics.RouteOptimizationJob{
-		BusinessID: businessID,
-		DriverID: req.DriverID,
-		VehicleID: req.VehicleID,
-		Name: "Auto-optimization " + time.Now().Format("2006-01-02 15:04:05"),
-		Algorithm: req.Algorithm,
-		DeliveryIDs: req.DeliveryIDs,
-		DepotLat: req.DepotLat,
-		DepotLng: req.DepotLng,
-		DepotAddress: req.DepotAddress,
-		MaxDistanceKm: req.MaxDistanceKm,
-		MaxDurationMin: req.MaxDurationMin,
-		TimeWindows: req.TimeWindows,
+		BusinessID:        businessID,
+		DriverID:          req.DriverID,
+		VehicleID:         req.VehicleID,
+		Name:              "Auto-optimization " + time.Now().Format("2006-01-02 15:04:05"),
+		Algorithm:         req.Algorithm,
+		DeliveryIDs:       req.DeliveryIDs,
+		DepotLat:          req.DepotLat,
+		DepotLng:          req.DepotLng,
+		DepotAddress:      req.DepotAddress,
+		MaxDistanceKm:     req.MaxDistanceKm,
+		MaxDurationMin:    req.MaxDurationMin,
+		TimeWindows:       req.TimeWindows,
 		VehicleCapacityKg: req.VehicleCapacityKg,
 		VehicleCapacityM3: req.VehicleCapacityM3,
-		OptimizeFor: req.OptimizeFor,
-		TimeLimitSeconds: req.TimeLimitSeconds,
-		Status: logistics.OptimizationStatusPending,
+		OptimizeFor:       req.OptimizeFor,
+		TimeLimitSeconds:  req.TimeLimitSeconds,
+		Status:            logistics.OptimizationStatusPending,
 	}
 
 	if job.Algorithm == "" {
@@ -107,8 +107,8 @@ func LogisticRouteOptimize(c *gin.Context) {
 
 	c.JSON(http.StatusAccepted, gin.H{
 		"message": "optimization started",
-		"job_id": job.ID,
-		"status": job.Status,
+		"job_id":  job.ID,
+		"status":  job.Status,
 	})
 }
 
@@ -138,11 +138,11 @@ func optimizeRoute(jobID uint) {
 	database.DB.Model(&logistics.RouteOptimizationJob{}).
 		Where("id = ?", jobID).
 		Updates(map[string]any{
-			"status":        logistics.OptimizationStatusCompleted,
-			"completed_at":  &now,
-			"total_distance_km": 0,
+			"status":             logistics.OptimizationStatusCompleted,
+			"completed_at":       &now,
+			"total_distance_km":  0,
 			"total_duration_min": 0,
-			"deliveries_count": 0,
+			"deliveries_count":   0,
 		})
 }
 
@@ -235,7 +235,7 @@ func LogisticRouteApply(c *gin.Context) {
 		// Update delivery with sequence and driver assignment
 		updates := map[string]any{
 			"sequence": stop.Sequence,
-			"eta": stop.ETA,
+			"eta":      stop.ETA,
 		}
 		if job.DriverID != nil {
 			updates["driver_id"] = *job.DriverID
@@ -260,7 +260,7 @@ func LogisticRouteApply(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message": "optimized route applied",
+		"message":             "optimized route applied",
 		"assigned_deliveries": assigned,
 	})
 }

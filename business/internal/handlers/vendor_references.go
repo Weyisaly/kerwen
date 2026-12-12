@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/location"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/location"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 

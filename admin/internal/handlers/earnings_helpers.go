@@ -1,7 +1,7 @@
 package handlers
 
 import (
-	"caravan/pkg/models/location"
+	"caravan/shared/pkg/models/location"
 	"fmt"
 	"math"
 	"strconv"

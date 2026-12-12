@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"time"
 
@@ -88,15 +88,15 @@ func PharmacySubscriptionRequest(c *gin.Context) {
 	}
 
 	sub := subscriptions.BusinessSubscription{
-		BusinessID:   businessID,
-		PlanID:       plan.ID,
-		Status:       subscriptions.StatusPendingPayment,
-		StartDate:    time.Now().UTC(),
-		EndDate:      time.Now().UTC().AddDate(0, 1, 0), // 1 month default
-		PricePaid:    plan.Price,
-		CurrencyCode: plan.CurrencyCode,
+		BusinessID:    businessID,
+		PlanID:        plan.ID,
+		Status:        subscriptions.StatusPendingPayment,
+		StartDate:     time.Now().UTC(),
+		EndDate:       time.Now().UTC().AddDate(0, 1, 0), // 1 month default
+		PricePaid:     plan.Price,
+		CurrencyCode:  plan.CurrencyCode,
 		PaymentMethod: "ADMIN",
-		AutoRenew:    true,
+		AutoRenew:     true,
 	}
 	// Copy country from business
 	var biz users.BusinessAccount

@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -37,7 +37,7 @@ func GetWallet(c *gin.Context) {
 		Find(&transactions)
 
 	c.JSON(http.StatusOK, gin.H{
-		"wallet":      walletToResponse(wallet),
+		"wallet":       walletToResponse(wallet),
 		"transactions": transactionsToResponse(transactions),
 	})
 }
@@ -84,10 +84,10 @@ func TopupWallet(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Amount       float64 `json:"amount" binding:"required,gt=0"`
-		PaymentMethodID *uint `json:"payment_method_id"`
-		Gateway      string  `json:"gateway" binding:"required"` // stripe, local_bank, etc.
-		ReturnURL    string  `json:"return_url"`
+		Amount          float64 `json:"amount" binding:"required,gt=0"`
+		PaymentMethodID *uint   `json:"payment_method_id"`
+		Gateway         string  `json:"gateway" binding:"required"` // stripe, local_bank, etc.
+		ReturnURL       string  `json:"return_url"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -119,7 +119,7 @@ func TopupWallet(c *gin.Context) {
 		Status:       orders.PaymentIntentStatusCreated,
 		Description:  "Wallet top-up",
 		ReturnURL:    req.ReturnURL,
-		Metadata:     datatypes.NewJSONType(map[string]any{
+		Metadata: datatypes.NewJSONType(map[string]any{
 			"type":      "topup",
 			"wallet_id": wallet.ID,
 		}),
@@ -139,7 +139,7 @@ func TopupWallet(c *gin.Context) {
 	// For now, return mock response
 	clientSecret := "pi_mock_" + strconv.FormatUint(uint64(intent.ID), 10)
 	nextAction := map[string]any{
-		"type":        "redirect",
+		"type":         "redirect",
 		"redirect_url": "https://pay.example.com/pi_" + strconv.FormatUint(uint64(intent.ID), 10),
 	}
 
@@ -151,12 +151,12 @@ func TopupWallet(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"payment_intent": gin.H{
-			"id":             intent.ID,
-			"client_secret":  clientSecret,
-			"next_action":    nextAction,
-			"amount":         intent.Amount,
-			"currency":       intent.CurrencyCode,
-			"status":         intent.Status,
+			"id":            intent.ID,
+			"client_secret": clientSecret,
+			"next_action":   nextAction,
+			"amount":        intent.Amount,
+			"currency":      intent.CurrencyCode,
+			"status":        intent.Status,
 		},
 	})
 }
@@ -243,13 +243,13 @@ func GetWalletBalance(c *gin.Context) {
 
 func walletToResponse(w *users.CustomerWallet) gin.H {
 	return gin.H{
-		"id":               w.ID,
-		"balance":          w.Balance,
-		"currency_code":    w.CurrencyCode,
-		"frozen_balance":   w.FrozenBalance,
+		"id":                w.ID,
+		"balance":           w.Balance,
+		"currency_code":     w.CurrencyCode,
+		"frozen_balance":    w.FrozenBalance,
 		"available_balance": w.Balance - w.FrozenBalance,
-		"created_at":       w.CreatedAt,
-		"updated_at":       w.UpdatedAt,
+		"created_at":        w.CreatedAt,
+		"updated_at":        w.UpdatedAt,
 	}
 }
 
@@ -263,16 +263,16 @@ func transactionsToResponse(txns []users.WalletTransaction) []gin.H {
 
 func walletTransactionToResponse(t *users.WalletTransaction) gin.H {
 	return gin.H{
-		"id":              t.ID,
-		"type":            string(t.Type),
-		"status":          string(t.Status),
-		"amount":          t.Amount,
-		"balance_after":   t.BalanceAfter,
-		"reference_id":    t.ReferenceID,
-		"reference_type":  t.ReferenceType,
-		"description":     t.Description,
-		"processed_at":    t.ProcessedAt,
-		"failed_reason":   t.FailedReason,
-		"created_at":      t.CreatedAt,
+		"id":             t.ID,
+		"type":           string(t.Type),
+		"status":         string(t.Status),
+		"amount":         t.Amount,
+		"balance_after":  t.BalanceAfter,
+		"reference_id":   t.ReferenceID,
+		"reference_type": t.ReferenceType,
+		"description":    t.Description,
+		"processed_at":   t.ProcessedAt,
+		"failed_reason":  t.FailedReason,
+		"created_at":     t.CreatedAt,
 	}
 }

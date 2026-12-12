@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/products"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -97,8 +97,8 @@ func CreateSubscriptionOrder(c *gin.Context) {
 	var req struct {
 		Frequency            string  `json:"frequency" binding:"required"` // DAILY, WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, CUSTOM
 		CustomCron           string  `json:"custom_cron"`
-		DayOfWeek            int     `json:"day_of_week"`            // 0=Sunday... (for WEEKLY)
-		DayOfMonth           int     `json:"day_of_month"`           // 1-31 (for MONTHLY)
+		DayOfWeek            int     `json:"day_of_week"`                    // 0=Sunday... (for WEEKLY)
+		DayOfMonth           int     `json:"day_of_month"`                   // 1-31 (for MONTHLY)
 		TimeOfDay            string  `json:"time_of_day" binding:"required"` // HH:MM
 		TemplateOrderID      *uint   `json:"template_order_id"`
 		DeliveryType         string  `json:"delivery_type" binding:"required"` // DELIVERY, PICKUP
@@ -106,19 +106,19 @@ func CreateSubscriptionOrder(c *gin.Context) {
 		DeliveryInstructions string  `json:"delivery_instructions"`
 		PaymentMethodID      *uint   `json:"payment_method_id"`
 		UseWallet            bool    `json:"use_wallet"`
-		EndAt                *string `json:"end_at"`                // Optional end date
-		MaxOrders            int     `json:"max_orders"`            // Optional max orders
-		MaxSkipsAllowed      int     `json:"max_skips_allowed"`     // Default 3
-		NotifyBeforeHours    int     `json:"notify_before_hours"`   // Default 24
-		DiscountPercent      float64 `json:"discount_percent"`      // Subscription discount
+		EndAt                *string `json:"end_at"`              // Optional end date
+		MaxOrders            int     `json:"max_orders"`          // Optional max orders
+		MaxSkipsAllowed      int     `json:"max_skips_allowed"`   // Default 3
+		NotifyBeforeHours    int     `json:"notify_before_hours"` // Default 24
+		DiscountPercent      float64 `json:"discount_percent"`    // Subscription discount
 		PromoCode            string  `json:"promo_code"`
 		Items                []struct {
-			ProductID  uint    `json:"product_id" binding:"required"`
-			VariantID  *uint   `json:"variant_id"`
-			Quantity   float64 `json:"quantity" binding:"required,gt=0"`
-			IsWholesale bool   `json:"is_wholesale"`
-			IsCredit   bool    `json:"is_credit"`
-			Notes      string  `json:"notes"`
+			ProductID   uint    `json:"product_id" binding:"required"`
+			VariantID   *uint   `json:"variant_id"`
+			Quantity    float64 `json:"quantity" binding:"required,gt=0"`
+			IsWholesale bool    `json:"is_wholesale"`
+			IsCredit    bool    `json:"is_credit"`
+			Notes       string  `json:"notes"`
 		} `json:"items" binding:"required,min=1"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -184,25 +184,25 @@ func CreateSubscriptionOrder(c *gin.Context) {
 	}
 
 	sub := &orders.SubscriptionOrder{
-		CustomerID:         customerID,
-		Frequency:          freq,
-		CustomCron:         req.CustomCron,
-		DayOfWeek:          req.DayOfWeek,
-		DayOfMonth:         req.DayOfMonth,
-		TimeOfDay:          req.TimeOfDay,
-		TemplateOrderID:    req.TemplateOrderID,
-		DeliveryType:       orders.OrderType(req.DeliveryType),
-		DeliveryAddressID:  req.DeliveryAddressID,
+		CustomerID:           customerID,
+		Frequency:            freq,
+		CustomCron:           req.CustomCron,
+		DayOfWeek:            req.DayOfWeek,
+		DayOfMonth:           req.DayOfMonth,
+		TimeOfDay:            req.TimeOfDay,
+		TemplateOrderID:      req.TemplateOrderID,
+		DeliveryType:         orders.OrderType(req.DeliveryType),
+		DeliveryAddressID:    req.DeliveryAddressID,
 		DeliveryInstructions: req.DeliveryInstructions,
-		PaymentMethodID:    req.PaymentMethodID,
-		UseWallet:          req.UseWallet,
-		EndAt:              endAt,
-		MaxOrders:          req.MaxOrders,
-		MaxSkipsAllowed:    req.MaxSkipsAllowed,
-		NotifyBeforeHours:  req.NotifyBeforeHours,
-		DiscountPercent:    req.DiscountPercent,
-		PromoCode:          req.PromoCode,
-		Items:              items,
+		PaymentMethodID:      req.PaymentMethodID,
+		UseWallet:            req.UseWallet,
+		EndAt:                endAt,
+		MaxOrders:            req.MaxOrders,
+		MaxSkipsAllowed:      req.MaxSkipsAllowed,
+		NotifyBeforeHours:    req.NotifyBeforeHours,
+		DiscountPercent:      req.DiscountPercent,
+		PromoCode:            req.PromoCode,
+		Items:                items,
 	}
 
 	if req.MaxSkipsAllowed == 0 {
@@ -375,16 +375,16 @@ func UpdateSubscriptionOrder(c *gin.Context) {
 	}
 
 	var req struct {
-		DeliveryAddressID    *uint   `json:"delivery_address_id"`
-		DeliveryInstructions *string `json:"delivery_instructions"`
-		PaymentMethodID      *uint   `json:"payment_method_id"`
-		UseWallet            *bool   `json:"use_wallet"`
-		EndAt                *string `json:"end_at"`
-		MaxOrders            *int    `json:"max_orders"`
-		MaxSkipsAllowed      *int    `json:"max_skips_allowed"`
-		NotifyBeforeHours    *int    `json:"notify_before_hours"`
+		DeliveryAddressID    *uint    `json:"delivery_address_id"`
+		DeliveryInstructions *string  `json:"delivery_instructions"`
+		PaymentMethodID      *uint    `json:"payment_method_id"`
+		UseWallet            *bool    `json:"use_wallet"`
+		EndAt                *string  `json:"end_at"`
+		MaxOrders            *int     `json:"max_orders"`
+		MaxSkipsAllowed      *int     `json:"max_skips_allowed"`
+		NotifyBeforeHours    *int     `json:"notify_before_hours"`
 		DiscountPercent      *float64 `json:"discount_percent"`
-		PromoCode            *string `json:"promo_code"`
+		PromoCode            *string  `json:"promo_code"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -452,17 +452,17 @@ func subscriptionOrderToResponse(s orders.SubscriptionOrder) gin.H {
 			variantName = item.Variant.Name
 		}
 		items = append(items, gin.H{
-			"id":                   item.ID,
-			"product_id":           item.ProductID,
-			"product_name":         productName,
-			"variant_id":           item.VariantID,
-			"variant_name":         variantName,
-			"quantity":             item.Quantity,
-			"unit_price_snapshot":  item.UnitPriceSnapshot,
-			"currency_code":        item.CurrencyCodeSnapshot,
-			"is_wholesale":         item.IsWholesale,
-			"is_credit":            item.IsCredit,
-			"notes":                item.Notes,
+			"id":                  item.ID,
+			"product_id":          item.ProductID,
+			"product_name":        productName,
+			"variant_id":          item.VariantID,
+			"variant_name":        variantName,
+			"quantity":            item.Quantity,
+			"unit_price_snapshot": item.UnitPriceSnapshot,
+			"currency_code":       item.CurrencyCodeSnapshot,
+			"is_wholesale":        item.IsWholesale,
+			"is_credit":           item.IsCredit,
+			"notes":               item.Notes,
 		})
 	}
 
@@ -483,30 +483,30 @@ func subscriptionOrderToResponse(s orders.SubscriptionOrder) gin.H {
 	}
 
 	return gin.H{
-		"id":                     s.ID,
-		"frequency":              string(s.Frequency),
-		"custom_cron":            s.CustomCron,
-		"day_of_week":            s.DayOfWeek,
-		"day_of_month":           s.DayOfMonth,
-		"time_of_day":            s.TimeOfDay,
-		"delivery_type":          string(s.DeliveryType),
-		"delivery_address_id":    s.DeliveryAddressID,
-		"delivery_instructions":  s.DeliveryInstructions,
-		"payment_method_id":      s.PaymentMethodID,
-		"use_wallet":             s.UseWallet,
-		"end_at":                 endAt,
-		"max_orders":             s.MaxOrders,
-		"orders_count":           s.OrdersCount,
-		"max_skips_allowed":      s.MaxSkipsAllowed,
-		"skip_count":             s.SkipCount,
-		"notify_before_hours":    s.NotifyBeforeHours,
-		"discount_percent":       s.DiscountPercent,
-		"promo_code":             s.PromoCode,
-		"status":                 string(s.Status),
-		"next_order_at":          nextOrderAt,
-		"last_order_at":          lastOrderAt,
-		"items":                  items,
-		"created_at":             s.CreatedAt,
-		"updated_at":             s.UpdatedAt,
+		"id":                    s.ID,
+		"frequency":             string(s.Frequency),
+		"custom_cron":           s.CustomCron,
+		"day_of_week":           s.DayOfWeek,
+		"day_of_month":          s.DayOfMonth,
+		"time_of_day":           s.TimeOfDay,
+		"delivery_type":         string(s.DeliveryType),
+		"delivery_address_id":   s.DeliveryAddressID,
+		"delivery_instructions": s.DeliveryInstructions,
+		"payment_method_id":     s.PaymentMethodID,
+		"use_wallet":            s.UseWallet,
+		"end_at":                endAt,
+		"max_orders":            s.MaxOrders,
+		"orders_count":          s.OrdersCount,
+		"max_skips_allowed":     s.MaxSkipsAllowed,
+		"skip_count":            s.SkipCount,
+		"notify_before_hours":   s.NotifyBeforeHours,
+		"discount_percent":      s.DiscountPercent,
+		"promo_code":            s.PromoCode,
+		"status":                string(s.Status),
+		"next_order_at":         nextOrderAt,
+		"last_order_at":         lastOrderAt,
+		"items":                 items,
+		"created_at":            s.CreatedAt,
+		"updated_at":            s.UpdatedAt,
 	}
 }

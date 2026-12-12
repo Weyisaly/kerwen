@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 

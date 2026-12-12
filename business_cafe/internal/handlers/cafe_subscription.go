@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/subscriptions"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/subscriptions"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"time"
 
@@ -88,15 +88,15 @@ func CafeSubscriptionRequest(c *gin.Context) {
 	}
 
 	sub := subscriptions.BusinessSubscription{
-		BusinessID:  businessID,
-		PlanID:      plan.ID,
-		Status:      subscriptions.StatusPendingPayment,
-		StartDate:   time.Now().UTC(),
-		EndDate:     time.Now().UTC().AddDate(0, 1, 0), // 1 month default
-		PricePaid:   plan.Price,
-		CurrencyCode: plan.CurrencyCode,
+		BusinessID:    businessID,
+		PlanID:        plan.ID,
+		Status:        subscriptions.StatusPendingPayment,
+		StartDate:     time.Now().UTC(),
+		EndDate:       time.Now().UTC().AddDate(0, 1, 0), // 1 month default
+		PricePaid:     plan.Price,
+		CurrencyCode:  plan.CurrencyCode,
 		PaymentMethod: "ADMIN",
-		AutoRenew:   true,
+		AutoRenew:     true,
 	}
 	// Copy country from business
 	var biz users.BusinessAccount
@@ -156,9 +156,9 @@ func CafeSubscriptionSwitch(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type switchReq struct {
-		PlanID       uint `json:"plan_id" form:"plan_id" binding:"required"`
-		Prorate      bool `json:"prorate" form:"prorate"`
-		Immediate    bool `json:"immediate" form:"immediate"`
+		PlanID    uint `json:"plan_id" form:"plan_id" binding:"required"`
+		Prorate   bool `json:"prorate" form:"prorate"`
+		Immediate bool `json:"immediate" form:"immediate"`
 	}
 	var req switchReq
 	if err := utils.BindAny(c, &req); err != nil {

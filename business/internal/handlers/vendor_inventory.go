@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/products"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -185,9 +185,9 @@ func VendorExpiringProducts(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data":              items,
-		"total_products":    len(items),
-		"days_threshold":    daysThreshold,
+		"data":           items,
+		"total_products": len(items),
+		"days_threshold": daysThreshold,
 	})
 }
 
@@ -220,8 +220,8 @@ func VendorReorderNeeded(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data":                items,
-		"total_products":      len(items),
+		"data":           items,
+		"total_products": len(items),
 	})
 }
 

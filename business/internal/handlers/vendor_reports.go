@@ -1,9 +1,9 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"time"
 
@@ -219,15 +219,15 @@ func VendorInventoryValuation(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type valuationRow struct {
-		ProductID     uint    `json:"product_id"`
-		ProductName   string  `json:"product_name"`
-		SKU           string  `json:"sku"`
-		Category      string  `json:"category"`
-		StockQty      float64 `json:"stock_qty"`
-		CostPrice     float64 `json:"cost_price"`
-		BasePrice     float64 `json:"base_price"`
-		CostValue     float64 `json:"cost_value"`     // stock * cost_price
-		RetailValue   float64 `json:"retail_value"`   // stock * base_price
+		ProductID       uint    `json:"product_id"`
+		ProductName     string  `json:"product_name"`
+		SKU             string  `json:"sku"`
+		Category        string  `json:"category"`
+		StockQty        float64 `json:"stock_qty"`
+		CostPrice       float64 `json:"cost_price"`
+		BasePrice       float64 `json:"base_price"`
+		CostValue       float64 `json:"cost_value"`   // stock * cost_price
+		RetailValue     float64 `json:"retail_value"` // stock * base_price
 		PotentialProfit float64 `json:"potential_profit"`
 	}
 
@@ -268,11 +268,11 @@ func VendorInventoryValuation(c *gin.Context) {
 	}
 
 	summary := map[string]any{
-		"total_cost_value":    totalCost,
-		"total_retail_value":  totalRetail,
+		"total_cost_value":       totalCost,
+		"total_retail_value":     totalRetail,
 		"total_potential_profit": totalProfit,
-		"product_count":       len(result),
-		"margin_percent":      0.0,
+		"product_count":          len(result),
+		"margin_percent":         0.0,
 	}
 	if totalRetail > 0 {
 		summary["margin_percent"] = (totalProfit / totalRetail) * 100
@@ -297,15 +297,15 @@ func VendorStockTurnover(c *gin.Context) {
 	}
 
 	type turnoverRow struct {
-		ProductID      uint    `json:"product_id"`
-		ProductName    string  `json:"product_name"`
-		SKU            string  `json:"sku"`
-		Category       string  `json:"category"`
-		AvgStock       float64 `json:"avg_stock"`
-		UnitsSold      float64 `json:"units_sold"`
-		TurnoverRate   float64 `json:"turnover_rate"`    // units_sold / avg_stock
-		DaysOfStock    float64 `json:"days_of_stock"`    // avg_stock / (units_sold / days)
-		Revenue        float64 `json:"revenue"`
+		ProductID    uint    `json:"product_id"`
+		ProductName  string  `json:"product_name"`
+		SKU          string  `json:"sku"`
+		Category     string  `json:"category"`
+		AvgStock     float64 `json:"avg_stock"`
+		UnitsSold    float64 `json:"units_sold"`
+		TurnoverRate float64 `json:"turnover_rate"` // units_sold / avg_stock
+		DaysOfStock  float64 `json:"days_of_stock"` // avg_stock / (units_sold / days)
+		Revenue      float64 `json:"revenue"`
 	}
 
 	rows, err := database.DB.Raw(`
@@ -368,16 +368,16 @@ func VendorExpiringProducts(c *gin.Context) {
 	cutoff := now.Add(time.Duration(daysThreshold) * 24 * time.Hour)
 
 	type expiringRow struct {
-		ProductID    uint      `json:"product_id"`
-		ProductName  string    `json:"product_name"`
-		SKU          string    `json:"sku"`
-		Category     string    `json:"category"`
-		StockQty     float64   `json:"stock_qty"`
-		ExpiryDate   time.Time `json:"expiry_date"`
-		DaysLeft     int       `json:"days_left"`
-		BasePrice    float64   `json:"base_price"`
-		DiscountPrice *float64 `json:"discount_price"`
-		ValueAtRisk  float64   `json:"value_at_risk"`
+		ProductID     uint      `json:"product_id"`
+		ProductName   string    `json:"product_name"`
+		SKU           string    `json:"sku"`
+		Category      string    `json:"category"`
+		StockQty      float64   `json:"stock_qty"`
+		ExpiryDate    time.Time `json:"expiry_date"`
+		DaysLeft      int       `json:"days_left"`
+		BasePrice     float64   `json:"base_price"`
+		DiscountPrice *float64  `json:"discount_price"`
+		ValueAtRisk   float64   `json:"value_at_risk"`
 	}
 
 	rows, err := database.DB.Raw(`
@@ -421,10 +421,10 @@ func VendorExpiringProducts(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data":              result,
-		"total_products":    len(result),
+		"data":                result,
+		"total_products":      len(result),
 		"total_value_at_risk": totalValueAtRisk,
-		"days_threshold":    daysThreshold,
+		"days_threshold":      daysThreshold,
 	})
 }
 
@@ -433,16 +433,16 @@ func VendorReorderNeeded(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type reorderRow struct {
-		ProductID      uint    `json:"product_id"`
-		ProductName    string  `json:"product_name"`
-		SKU            string  `json:"sku"`
-		Category       string  `json:"category"`
-		StockQty       float64 `json:"stock_qty"`
-		ReorderPoint   float64 `json:"reorder_point"`
-		ReorderQty     float64 `json:"reorder_qty"`
-		SuggestedQty   float64 `json:"suggested_qty"`
-		CostPrice      float64 `json:"cost_price"`
-		EstimatedCost  float64 `json:"estimated_cost"`
+		ProductID     uint    `json:"product_id"`
+		ProductName   string  `json:"product_name"`
+		SKU           string  `json:"sku"`
+		Category      string  `json:"category"`
+		StockQty      float64 `json:"stock_qty"`
+		ReorderPoint  float64 `json:"reorder_point"`
+		ReorderQty    float64 `json:"reorder_qty"`
+		SuggestedQty  float64 `json:"suggested_qty"`
+		CostPrice     float64 `json:"cost_price"`
+		EstimatedCost float64 `json:"estimated_cost"`
 	}
 
 	rows, err := database.DB.Raw(`
@@ -487,8 +487,8 @@ func VendorReorderNeeded(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"data":                result,
-		"total_products":      len(result),
+		"data":                 result,
+		"total_products":       len(result),
 		"total_estimated_cost": totalEstimatedCost,
 	})
 }

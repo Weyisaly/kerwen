@@ -1,13 +1,13 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -52,14 +52,14 @@ func LogisticDriverCreate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		FirstName    string `json:"first_name" form:"first_name" binding:"required"`
-		LastName     string `json:"last_name" form:"last_name" binding:"required"`
-		Phone        string `json:"phone" form:"phone" binding:"required"`
-		Email        string `json:"email,omitempty" form:"email"`
-		VehicleType  string `json:"vehicle_type,omitempty" form:"vehicle_type"`
-		VehiclePlate string `json:"vehicle_plate,omitempty" form:"vehicle_plate"`
-		LicenseNumber string `json:"license_number,omitempty" form:"license_number"`
-		LicenseExpiry string `json:"license_expiry,omitempty" form:"license_expiry"` // YYYY-MM-DD
+		FirstName        string `json:"first_name" form:"first_name" binding:"required"`
+		LastName         string `json:"last_name" form:"last_name" binding:"required"`
+		Phone            string `json:"phone" form:"phone" binding:"required"`
+		Email            string `json:"email,omitempty" form:"email"`
+		VehicleType      string `json:"vehicle_type,omitempty" form:"vehicle_type"`
+		VehiclePlate     string `json:"vehicle_plate,omitempty" form:"vehicle_plate"`
+		LicenseNumber    string `json:"license_number,omitempty" form:"license_number"`
+		LicenseExpiry    string `json:"license_expiry,omitempty" form:"license_expiry"`       // YYYY-MM-DD
 		SubscriptionType string `json:"subscription_type,omitempty" form:"subscription_type"` // COMMISSION, MONTHLY, SALARY
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -76,16 +76,16 @@ func LogisticDriverCreate(c *gin.Context) {
 
 	// Create driver
 	agent := users.DeliveryAgent{
-		BusinessID: &businessID,
-		Login:      req.Phone,
-		Password:   "changeme", // Default password, should be changed on first login
-		Name:       req.FirstName + " " + req.LastName,
-		PhoneNumber: req.Phone,
-		Email:      req.Email,
-		VehicleType: req.VehicleType,
-		VehicleNumber: req.VehiclePlate,
-		Status:     "available",
-		IsAvailable: true,
+		BusinessID:       &businessID,
+		Login:            req.Phone,
+		Password:         "changeme", // Default password, should be changed on first login
+		Name:             req.FirstName + " " + req.LastName,
+		PhoneNumber:      req.Phone,
+		Email:            req.Email,
+		VehicleType:      req.VehicleType,
+		VehicleNumber:    req.VehiclePlate,
+		Status:           "available",
+		IsAvailable:      true,
 		SubscriptionType: req.SubscriptionType,
 	}
 
@@ -134,14 +134,14 @@ func LogisticDriverUpdate(c *gin.Context) {
 	}
 
 	var req struct {
-		FirstName     *string `json:"first_name,omitempty" form:"first_name"`
-		LastName      *string `json:"last_name,omitempty" form:"last_name"`
-		Phone         *string `json:"phone,omitempty" form:"phone"`
-		Email         *string `json:"email,omitempty" form:"email"`
-		VehicleType   *string `json:"vehicle_type,omitempty" form:"vehicle_type"`
-		VehiclePlate  *string `json:"vehicle_plate,omitempty" form:"vehicle_plate"`
-		Status        *string `json:"status,omitempty" form:"status"`
-		IsActive      *bool   `json:"is_active,omitempty" form:"is_active"`
+		FirstName        *string `json:"first_name,omitempty" form:"first_name"`
+		LastName         *string `json:"last_name,omitempty" form:"last_name"`
+		Phone            *string `json:"phone,omitempty" form:"phone"`
+		Email            *string `json:"email,omitempty" form:"email"`
+		VehicleType      *string `json:"vehicle_type,omitempty" form:"vehicle_type"`
+		VehiclePlate     *string `json:"vehicle_plate,omitempty" form:"vehicle_plate"`
+		Status           *string `json:"status,omitempty" form:"status"`
+		IsActive         *bool   `json:"is_active,omitempty" form:"is_active"`
 		SubscriptionType *string `json:"subscription_type,omitempty" form:"subscription_type"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -216,7 +216,7 @@ func LogisticDriverStatusUpdate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		Status     string  `json:"status" form:"status" binding:"required"`
+		Status      string   `json:"status" form:"status" binding:"required"`
 		LocationLat *float64 `json:"location_lat,omitempty" form:"location_lat"`
 		LocationLng *float64 `json:"location_lng,omitempty" form:"location_lng"`
 	}
@@ -281,17 +281,17 @@ func LogisticDriverShiftStart(c *gin.Context) {
 
 	now := time.Now().UTC()
 	shift := logistics.DriverShift{
-		BusinessID:   businessID,
-		DriverID:     agent.ID,
-		VehicleID:    req.VehicleID,
-		ZoneID:       req.ZoneID,
-		StartTime:    now,
-		EndTime:      now.Add(8 * time.Hour), // Default 8-hour shift
-		BreakMinutes: 60,
-		Status:       logistics.ShiftStatusActive,
-		StartLatitude: req.StartLat,
+		BusinessID:     businessID,
+		DriverID:       agent.ID,
+		VehicleID:      req.VehicleID,
+		ZoneID:         req.ZoneID,
+		StartTime:      now,
+		EndTime:        now.Add(8 * time.Hour), // Default 8-hour shift
+		BreakMinutes:   60,
+		Status:         logistics.ShiftStatusActive,
+		StartLatitude:  req.StartLat,
 		StartLongitude: req.StartLng,
-		StartAddress:  req.StartAddr,
+		StartAddress:   req.StartAddr,
 	}
 
 	if err := database.DB.Create(&shift).Error; err != nil {
@@ -319,9 +319,9 @@ func LogisticDriverShiftEnd(c *gin.Context) {
 	}
 
 	var req struct {
-		EndLat   float64 `json:"end_lat,omitempty" form:"end_lat"`
-		EndLng   float64 `json:"end_lng,omitempty" form:"end_lng"`
-		EndAddr  string  `json:"end_address,omitempty" form:"end_address"`
+		EndLat  float64 `json:"end_lat,omitempty" form:"end_lat"`
+		EndLng  float64 `json:"end_lng,omitempty" form:"end_lng"`
+		EndAddr string  `json:"end_address,omitempty" form:"end_address"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -485,13 +485,13 @@ func LogisticDriverEarnings(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
-			"driver_id":           agent.ID,
-			"driver_name":         agent.Name,
-			"period_from":         from.Format("2006-01-02"),
-			"period_to":           to.Format("2006-01-02"),
-			"total_deliveries":    len(calls),
-			"total_earnings":      totalEarnings,
-			"total_distance_km":   totalDistance,
+			"driver_id":            agent.ID,
+			"driver_name":          agent.Name,
+			"period_from":          from.Format("2006-01-02"),
+			"period_to":            to.Format("2006-01-02"),
+			"total_deliveries":     len(calls),
+			"total_earnings":       totalEarnings,
+			"total_distance_km":    totalDistance,
 			"total_cash_collected": totalCashCollected,
 			"avg_earnings_per_delivery": func() float64 {
 				if len(calls) == 0 {

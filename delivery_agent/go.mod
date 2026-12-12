@@ -3,6 +3,7 @@ module caravan/delivery_agent
 go 1.25.0
 
 require (
+	caravan/shared v0.0.0
 	github.com/andybalholm/brotli v1.2.3
 	github.com/deepteams/webp v1.2.7
 	github.com/gin-gonic/gin v1.12.0
@@ -21,6 +22,7 @@ require (
 )
 
 require (
+	caravan/shared v0.0.0
 	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/bytedance/gopkg v0.1.3 // indirect
 	github.com/bytedance/sonic v1.15.0 // indirect
@@ -65,25 +67,6 @@ require (
 )
 
 replace (
-	caravan/auth => ../auth
-	caravan/pkg/cache => ../pkg/cache
-	caravan/pkg/database => ../pkg/database
-	caravan/pkg/middleware => ../pkg/middleware
-	caravan/pkg/models/ads => ../pkg/models/ads
-	caravan/pkg/models/delivery => ../pkg/models/delivery
-	caravan/pkg/models/delivery_agent => ../pkg/models/delivery_agent
-	caravan/pkg/models/feedback => ../pkg/models/feedback
-	caravan/pkg/models/finance => ../pkg/models/finance
-	caravan/pkg/models/location => ../pkg/models/location
-	caravan/pkg/models/logistics => ../pkg/models/logistics
-	caravan/pkg/models/notifications => ../pkg/models/notifications
-	caravan/pkg/models/orders => ../pkg/models/orders
-	caravan/pkg/models/products => ../pkg/models/products
-	caravan/pkg/models/subscriptions => ../pkg/models/subscriptions
-	caravan/pkg/models/system => ../pkg/models/system
-	caravan/pkg/models/users => ../pkg/models/users
-	caravan/pkg/observability => ../pkg/observability
+	caravan/shared => ../shared
 	caravan/pkg/integration/delivery => ../pkg/integration/delivery
-	caravan/pkg/slug => ../pkg/slug
-	caravan/pkg/utils => ../pkg/utils
 )

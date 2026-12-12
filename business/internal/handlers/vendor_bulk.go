@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/products"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
 	"strings"
@@ -18,13 +18,13 @@ import (
 
 // VendorBulkUpdate updates multiple products at once (price, stock, status, active).
 type vendorBulkUpdateItem struct {
-	ID               uint    `json:"id" binding:"required"`
-	BasePrice        *float64 `json:"base_price,omitempty"`
-	StockQuantity    *float64 `json:"stock_quantity,omitempty"`
-	IsActive         *bool    `json:"is_active,omitempty"`
-	IsAvailable      *bool    `json:"is_available,omitempty"`
-	Status           *products.ProductStatus `json:"status,omitempty"`
-	MinStockAlert    *float64 `json:"min_stock_alert,omitempty"`
+	ID            uint                    `json:"id" binding:"required"`
+	BasePrice     *float64                `json:"base_price,omitempty"`
+	StockQuantity *float64                `json:"stock_quantity,omitempty"`
+	IsActive      *bool                   `json:"is_active,omitempty"`
+	IsAvailable   *bool                   `json:"is_available,omitempty"`
+	Status        *products.ProductStatus `json:"status,omitempty"`
+	MinStockAlert *float64                `json:"min_stock_alert,omitempty"`
 }
 
 // VendorBulkUpdateRequest is the payload for bulk product updates.
@@ -103,10 +103,10 @@ func VendorBulkUpdate(c *gin.Context) {
 
 // VendorBulkStockUpdate updates stock for multiple products/variants at once.
 type vendorBulkStockItem struct {
-	ProductID  uint    `json:"product_id" binding:"required"`
-	VariantID  *uint   `json:"variant_id,omitempty"`
-	Quantity   float64 `json:"quantity" binding:"required"` // positive = restock, negative = deduct
-	Reason     string  `json:"reason" binding:"required"`   // RESTOCK, SALE, DAMAGE, CORRECTION
+	ProductID uint    `json:"product_id" binding:"required"`
+	VariantID *uint   `json:"variant_id,omitempty"`
+	Quantity  float64 `json:"quantity" binding:"required"` // positive = restock, negative = deduct
+	Reason    string  `json:"reason" binding:"required"`   // RESTOCK, SALE, DAMAGE, CORRECTION
 }
 
 // VendorBulkStockRequest is the payload for bulk stock updates.

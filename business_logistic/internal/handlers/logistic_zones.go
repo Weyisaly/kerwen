@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"gorm.io/datatypes"
 	"net/http"
 	"strings"
@@ -53,14 +53,14 @@ func LogisticZoneCoverageCreate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		DriverID uint `json:"driver_id" form:"driver_id" binding:"required"`
-		ZoneID   uint `json:"zone_id" form:"zone_id" binding:"required"`
-		Role     string `json:"role" form:"role"` // PRIMARY, BACKUP, ON_DEMAND, EXCLUSIVE
-		MaxConcurrentDeliveries int `json:"max_concurrent_deliveries" form:"max_concurrent_deliveries"`
-		Priority int `json:"priority" form:"priority"`
-		ValidFrom string `json:"valid_from,omitempty" form:"valid_from"` // YYYY-MM-DD
-		ValidTo string `json:"valid_to,omitempty" form:"valid_to"` // YYYY-MM-DD
-		AvailabilitySchedule map[string]interface{} `json:"availability_schedule,omitempty" form:"availability_schedule"`
+		DriverID                uint                   `json:"driver_id" form:"driver_id" binding:"required"`
+		ZoneID                  uint                   `json:"zone_id" form:"zone_id" binding:"required"`
+		Role                    string                 `json:"role" form:"role"` // PRIMARY, BACKUP, ON_DEMAND, EXCLUSIVE
+		MaxConcurrentDeliveries int                    `json:"max_concurrent_deliveries" form:"max_concurrent_deliveries"`
+		Priority                int                    `json:"priority" form:"priority"`
+		ValidFrom               string                 `json:"valid_from,omitempty" form:"valid_from"` // YYYY-MM-DD
+		ValidTo                 string                 `json:"valid_to,omitempty" form:"valid_to"`     // YYYY-MM-DD
+		AvailabilitySchedule    map[string]interface{} `json:"availability_schedule,omitempty" form:"availability_schedule"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -100,13 +100,13 @@ func LogisticZoneCoverageCreate(c *gin.Context) {
 	}
 
 	coverage := logistics.DeliveryZoneCoverage{
-		BusinessID: businessID,
-		DriverID: req.DriverID,
-		ZoneID: req.ZoneID,
-		Role: role,
-		Status: logistics.ZoneCoverageStatusPending,
+		BusinessID:              businessID,
+		DriverID:                req.DriverID,
+		ZoneID:                  req.ZoneID,
+		Role:                    role,
+		Status:                  logistics.ZoneCoverageStatusPending,
 		MaxConcurrentDeliveries: maxConcurrent,
-		Priority: req.Priority,
+		Priority:                req.Priority,
 	}
 
 	if req.ValidFrom != "" {
@@ -198,13 +198,13 @@ func LogisticZoneCoverageUpdate(c *gin.Context) {
 	}
 
 	var req struct {
-		Role     *string `json:"role,omitempty" form:"role"`
-		Status   *string `json:"status,omitempty" form:"status"`
-		MaxConcurrentDeliveries *int `json:"max_concurrent_deliveries,omitempty" form:"max_concurrent_deliveries"`
-		Priority *int `json:"priority,omitempty" form:"priority"`
-		ValidFrom *string `json:"valid_from,omitempty" form:"valid_from"`
-		ValidTo *string `json:"valid_to,omitempty" form:"valid_to"`
-		AvailabilitySchedule *map[string]interface{} `json:"availability_schedule,omitempty" form:"availability_schedule"`
+		Role                    *string                 `json:"role,omitempty" form:"role"`
+		Status                  *string                 `json:"status,omitempty" form:"status"`
+		MaxConcurrentDeliveries *int                    `json:"max_concurrent_deliveries,omitempty" form:"max_concurrent_deliveries"`
+		Priority                *int                    `json:"priority,omitempty" form:"priority"`
+		ValidFrom               *string                 `json:"valid_from,omitempty" form:"valid_from"`
+		ValidTo                 *string                 `json:"valid_to,omitempty" form:"valid_to"`
+		AvailabilitySchedule    *map[string]interface{} `json:"availability_schedule,omitempty" form:"availability_schedule"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -397,12 +397,12 @@ func LogisticZoneCoverageStats(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var stats struct {
-		TotalCoverages int64 `json:"total_coverages"`
-		ActiveCoverages int64 `json:"active_coverages"`
-		TotalDrivers int `json:"total_drivers"`
-		TotalZones int `json:"total_zones"`
-		ByRole map[string]int `json:"by_role"`
-		ByStatus map[string]int `json:"by_status"`
+		TotalCoverages  int64          `json:"total_coverages"`
+		ActiveCoverages int64          `json:"active_coverages"`
+		TotalDrivers    int            `json:"total_drivers"`
+		TotalZones      int            `json:"total_zones"`
+		ByRole          map[string]int `json:"by_role"`
+		ByStatus        map[string]int `json:"by_status"`
 	}
 
 	database.DB.Model(&logistics.DeliveryZoneCoverage{}).
@@ -431,8 +431,8 @@ func LogisticZoneCoverageStats(c *gin.Context) {
 
 	// By role
 	var roleStats []struct {
-		Role logistics.ZoneCoverageRole `json:"role"`
-		Count int `json:"count"`
+		Role  logistics.ZoneCoverageRole `json:"role"`
+		Count int                        `json:"count"`
 	}
 	database.DB.Model(&logistics.DeliveryZoneCoverage{}).
 		Select("role, COUNT(*) as count").
@@ -447,7 +447,7 @@ func LogisticZoneCoverageStats(c *gin.Context) {
 	// By status
 	var statusStats []struct {
 		Status logistics.ZoneCoverageStatus `json:"status"`
-		Count int `json:"count"`
+		Count  int                          `json:"count"`
 	}
 	database.DB.Model(&logistics.DeliveryZoneCoverage{}).
 		Select("status, COUNT(*) as count").

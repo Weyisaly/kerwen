@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"gorm.io/datatypes"
 	"net/http"
 	"strings"
@@ -52,17 +52,17 @@ func LogisticPricingRuleCreate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		Name        string `json:"name" form:"name" binding:"required"`
-		Description string `json:"description,omitempty" form:"description"`
-		Type        string `json:"type" form:"type" binding:"required"` // SURGE, HOLIDAY, VOLUME_DISCOUNT, etc.
-		Status      string `json:"status,omitempty" form:"status"`     // DRAFT, ACTIVE, INACTIVE
-		Priority    int `json:"priority" form:"priority"`
-		Multiplier  float64 `json:"multiplier" form:"multiplier"`
-		FixedAmount float64 `json:"fixed_amount" form:"fixed_amount"`
-		ValidFrom   string `json:"valid_from,omitempty" form:"valid_from"` // YYYY-MM-DD
-		ValidTo     string `json:"valid_to,omitempty" form:"valid_to"`     // YYYY-MM-DD
-		RecurrenceRule string `json:"recurrence_rule,omitempty" form:"recurrence_rule"`
-		Conditions  map[string]interface{} `json:"conditions,omitempty" form:"conditions"`
+		Name           string                 `json:"name" form:"name" binding:"required"`
+		Description    string                 `json:"description,omitempty" form:"description"`
+		Type           string                 `json:"type" form:"type" binding:"required"` // SURGE, HOLIDAY, VOLUME_DISCOUNT, etc.
+		Status         string                 `json:"status,omitempty" form:"status"`      // DRAFT, ACTIVE, INACTIVE
+		Priority       int                    `json:"priority" form:"priority"`
+		Multiplier     float64                `json:"multiplier" form:"multiplier"`
+		FixedAmount    float64                `json:"fixed_amount" form:"fixed_amount"`
+		ValidFrom      string                 `json:"valid_from,omitempty" form:"valid_from"` // YYYY-MM-DD
+		ValidTo        string                 `json:"valid_to,omitempty" form:"valid_to"`     // YYYY-MM-DD
+		RecurrenceRule string                 `json:"recurrence_rule,omitempty" form:"recurrence_rule"`
+		Conditions     map[string]interface{} `json:"conditions,omitempty" form:"conditions"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -95,13 +95,13 @@ func LogisticPricingRuleCreate(c *gin.Context) {
 	}
 
 	rule := logistics.LogisticsPricingRule{
-		BusinessID: businessID,
-		Name:       req.Name,
+		BusinessID:  businessID,
+		Name:        req.Name,
 		Description: req.Description,
-		Type:       ruleType,
-		Status:     status,
-		Priority:   req.Priority,
-		Multiplier: req.Multiplier,
+		Type:        ruleType,
+		Status:      status,
+		Priority:    req.Priority,
+		Multiplier:  req.Multiplier,
 		FixedAmount: req.FixedAmount,
 	}
 
@@ -254,17 +254,17 @@ func LogisticPricingRuleUpdate(c *gin.Context) {
 	}
 
 	var req struct {
-		Name        *string `json:"name,omitempty" form:"name"`
-		Description *string `json:"description,omitempty" form:"description"`
-		Type        *string `json:"type,omitempty" form:"type"`
-		Status      *string `json:"status,omitempty" form:"status"`
-		Priority    *int    `json:"priority,omitempty" form:"priority"`
-		Multiplier  *float64 `json:"multiplier,omitempty" form:"multiplier"`
-		FixedAmount *float64 `json:"fixed_amount,omitempty" form:"fixed_amount"`
-		ValidFrom   *string `json:"valid_from,omitempty" form:"valid_from"`
-		ValidTo     *string `json:"valid_to,omitempty" form:"valid_to"`
-		RecurrenceRule *string `json:"recurrence_rule,omitempty" form:"recurrence_rule"`
-		Conditions  *map[string]interface{} `json:"conditions,omitempty" form:"conditions"`
+		Name           *string                 `json:"name,omitempty" form:"name"`
+		Description    *string                 `json:"description,omitempty" form:"description"`
+		Type           *string                 `json:"type,omitempty" form:"type"`
+		Status         *string                 `json:"status,omitempty" form:"status"`
+		Priority       *int                    `json:"priority,omitempty" form:"priority"`
+		Multiplier     *float64                `json:"multiplier,omitempty" form:"multiplier"`
+		FixedAmount    *float64                `json:"fixed_amount,omitempty" form:"fixed_amount"`
+		ValidFrom      *string                 `json:"valid_from,omitempty" form:"valid_from"`
+		ValidTo        *string                 `json:"valid_to,omitempty" form:"valid_to"`
+		RecurrenceRule *string                 `json:"recurrence_rule,omitempty" form:"recurrence_rule"`
+		Conditions     *map[string]interface{} `json:"conditions,omitempty" form:"conditions"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -410,16 +410,16 @@ func LogisticPricingRuleTest(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		RuleID uint `json:"rule_id" form:"rule_id" binding:"required"`
-		BasePrice float64 `json:"base_price" form:"base_price" binding:"required,gt=0"`
-		WeightKg float64 `json:"weight_kg" form:"weight_kg"`
+		RuleID     uint    `json:"rule_id" form:"rule_id" binding:"required"`
+		BasePrice  float64 `json:"base_price" form:"base_price" binding:"required,gt=0"`
+		WeightKg   float64 `json:"weight_kg" form:"weight_kg"`
 		DistanceKm float64 `json:"distance_km" form:"distance_km"`
 		OrderValue float64 `json:"order_value" form:"order_value"`
-		ZoneID *uint `json:"zone_id,omitempty" form:"zone_id"`
-		DriverID *uint `json:"driver_id,omitempty" form:"driver_id"`
-		VehicleID *uint `json:"vehicle_id,omitempty" form:"vehicle_id"`
-		CustomerID *uint `json:"customer_id,omitempty" form:"customer_id"`
-		Timestamp string `json:"timestamp,omitempty" form:"timestamp"` // RFC3339
+		ZoneID     *uint   `json:"zone_id,omitempty" form:"zone_id"`
+		DriverID   *uint   `json:"driver_id,omitempty" form:"driver_id"`
+		VehicleID  *uint   `json:"vehicle_id,omitempty" form:"vehicle_id"`
+		CustomerID *uint   `json:"customer_id,omitempty" form:"customer_id"`
+		Timestamp  string  `json:"timestamp,omitempty" form:"timestamp"` // RFC3339
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -434,7 +434,7 @@ func LogisticPricingRuleTest(c *gin.Context) {
 
 	// Build a mock delivery call for testing
 	call := &delivery.DeliveryCall{
-		WeightKg: req.WeightKg,
+		WeightKg:   req.WeightKg,
 		DistanceKm: req.DistanceKm,
 	}
 
@@ -468,14 +468,14 @@ func LogisticPricingRuleTest(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
-			"rule_id":         rule.ID,
-			"rule_name":       rule.Name,
-			"matches":         matches,
-			"base_price":      req.BasePrice,
+			"rule_id":          rule.ID,
+			"rule_name":        rule.Name,
+			"matches":          matches,
+			"base_price":       req.BasePrice,
 			"calculated_price": calculatedPrice,
-			"multiplier":      rule.Multiplier,
-			"fixed_amount":    rule.FixedAmount,
-			"savings":         req.BasePrice - calculatedPrice,
+			"multiplier":       rule.Multiplier,
+			"fixed_amount":     rule.FixedAmount,
+			"savings":          req.BasePrice - calculatedPrice,
 		},
 	})
 }
@@ -485,15 +485,15 @@ func LogisticPricingRuleCalculate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		BasePrice float64 `json:"base_price" form:"base_price" binding:"required,gt=0"`
-		WeightKg float64 `json:"weight_kg" form:"weight_kg"`
+		BasePrice  float64 `json:"base_price" form:"base_price" binding:"required,gt=0"`
+		WeightKg   float64 `json:"weight_kg" form:"weight_kg"`
 		DistanceKm float64 `json:"distance_km" form:"distance_km"`
 		OrderValue float64 `json:"order_value" form:"order_value"`
-		ZoneID *uint `json:"zone_id,omitempty" form:"zone_id"`
-		DriverID *uint `json:"driver_id,omitempty" form:"driver_id"`
-		VehicleID *uint `json:"vehicle_id,omitempty" form:"vehicle_id"`
-		CustomerID *uint `json:"customer_id,omitempty" form:"customer_id"`
-		Timestamp string `json:"timestamp,omitempty" form:"timestamp"` // RFC3339
+		ZoneID     *uint   `json:"zone_id,omitempty" form:"zone_id"`
+		DriverID   *uint   `json:"driver_id,omitempty" form:"driver_id"`
+		VehicleID  *uint   `json:"vehicle_id,omitempty" form:"vehicle_id"`
+		CustomerID *uint   `json:"customer_id,omitempty" form:"customer_id"`
+		Timestamp  string  `json:"timestamp,omitempty" form:"timestamp"` // RFC3339
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -509,7 +509,7 @@ func LogisticPricingRuleCalculate(c *gin.Context) {
 		Find(&rules)
 
 	call := &delivery.DeliveryCall{
-		WeightKg: req.WeightKg,
+		WeightKg:   req.WeightKg,
 		DistanceKm: req.DistanceKm,
 	}
 
@@ -537,24 +537,24 @@ func LogisticPricingRuleCalculate(c *gin.Context) {
 			prevPrice := finalPrice
 			finalPrice = rule.CalculatePrice(finalPrice)
 			matchedRules = append(matchedRules, gin.H{
-				"rule_id":          rule.ID,
-				"rule_name":        rule.Name,
-				"rule_type":        rule.Type,
-				"multiplier":       rule.Multiplier,
-				"fixed_amount":     rule.FixedAmount,
-				"price_before":     prevPrice,
-				"price_after":      finalPrice,
+				"rule_id":      rule.ID,
+				"rule_name":    rule.Name,
+				"rule_type":    rule.Type,
+				"multiplier":   rule.Multiplier,
+				"fixed_amount": rule.FixedAmount,
+				"price_before": prevPrice,
+				"price_after":  finalPrice,
 			})
 		}
 	}
 
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
-			"base_price":      req.BasePrice,
-			"final_price":     finalPrice,
-			"total_change":    finalPrice - req.BasePrice,
-			"matched_rules":   matchedRules,
-			"rules_applied":   len(matchedRules),
+			"base_price":    req.BasePrice,
+			"final_price":   finalPrice,
+			"total_change":  finalPrice - req.BasePrice,
+			"matched_rules": matchedRules,
+			"rules_applied": len(matchedRules),
 		},
 	})
 }
@@ -564,10 +564,10 @@ func LogisticPricingRuleStats(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var stats struct {
-		TotalRules int64 `json:"total_rules"`
-		ActiveRules int64 `json:"active_rules"`
-		ByType map[string]int `json:"by_type"`
-		ByStatus map[string]int `json:"by_status"`
+		TotalRules  int64          `json:"total_rules"`
+		ActiveRules int64          `json:"active_rules"`
+		ByType      map[string]int `json:"by_type"`
+		ByStatus    map[string]int `json:"by_status"`
 	}
 
 	database.DB.Model(&logistics.LogisticsPricingRule{}).
@@ -579,8 +579,8 @@ func LogisticPricingRuleStats(c *gin.Context) {
 		Count(&stats.ActiveRules)
 
 	var typeStats []struct {
-		Type logistics.PricingRuleType `json:"type"`
-		Count int `json:"count"`
+		Type  logistics.PricingRuleType `json:"type"`
+		Count int                       `json:"count"`
 	}
 	database.DB.Model(&logistics.LogisticsPricingRule{}).
 		Select("type, COUNT(*) as count").
@@ -594,7 +594,7 @@ func LogisticPricingRuleStats(c *gin.Context) {
 
 	var statusStats []struct {
 		Status logistics.PricingRuleStatus `json:"status"`
-		Count int `json:"count"`
+		Count  int                         `json:"count"`
 	}
 	database.DB.Model(&logistics.LogisticsPricingRule{}).
 		Select("status, COUNT(*) as count").

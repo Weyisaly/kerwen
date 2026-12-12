@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/auth"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -24,59 +24,59 @@ import (
 
 // DeliveryTrackingMessage represents a real-time tracking message.
 type DeliveryTrackingMessage struct {
-	Type string `json:"type"` // LOCATION_UPDATE, STATUS_CHANGE, DELIVERY_EVENT, DRIVER_EVENT
+	Type      string    `json:"type"` // LOCATION_UPDATE, STATUS_CHANGE, DELIVERY_EVENT, DRIVER_EVENT
 	Timestamp time.Time `json:"timestamp"`
 
 	// For location updates
-	DeliveryID *uint `json:"delivery_id,omitempty"`
-	DriverID *uint `json:"driver_id,omitempty"`
-	Latitude float64 `json:"latitude,omitempty"`
-	Longitude float64 `json:"longitude,omitempty"`
-	Speed float64 `json:"speed,omitempty"`
-	Heading float64 `json:"heading,omitempty"`
-	Accuracy float64 `json:"accuracy,omitempty"`
+	DeliveryID *uint   `json:"delivery_id,omitempty"`
+	DriverID   *uint   `json:"driver_id,omitempty"`
+	Latitude   float64 `json:"latitude,omitempty"`
+	Longitude  float64 `json:"longitude,omitempty"`
+	Speed      float64 `json:"speed,omitempty"`
+	Heading    float64 `json:"heading,omitempty"`
+	Accuracy   float64 `json:"accuracy,omitempty"`
 
 	// For status changes
 	OldStatus string `json:"old_status,omitempty"`
 	NewStatus string `json:"new_status,omitempty"`
 
 	// For delivery events
-	EventType string `json:"event_type,omitempty"` // PICKUP, DELIVERED, FAILED, CANCELLED, ASSIGNED
+	EventType string                 `json:"event_type,omitempty"` // PICKUP, DELIVERED, FAILED, CANCELLED, ASSIGNED
 	EventData map[string]interface{} `json:"event_data,omitempty"`
 
 	// For driver events
-	DriverEvent string `json:"driver_event,omitempty"` // SHIFT_START, SHIFT_END, ONLINE, OFFLINE
-	DriverName string `json:"driver_name,omitempty"`
+	DriverEvent  string `json:"driver_event,omitempty"` // SHIFT_START, SHIFT_END, ONLINE, OFFLINE
+	DriverName   string `json:"driver_name,omitempty"`
 	VehiclePlate string `json:"vehicle_plate,omitempty"`
 }
 
 // TrackingSubscription represents a client's tracking subscription.
 type TrackingSubscription struct {
-	Conn *websocket.Conn
-	BusinessID uint
-	DriverIDs []uint
-	DeliveryIDs []uint
-	ZoneIDs []uint
+	Conn         *websocket.Conn
+	BusinessID   uint
+	DriverIDs    []uint
+	DeliveryIDs  []uint
+	ZoneIDs      []uint
 	SubscribeAll bool
-	mu sync.Mutex
+	mu           sync.Mutex
 }
 
 // TrackingHub manages WebSocket connections and message broadcasting.
 type TrackingHub struct {
 	subscriptions map[*TrackingSubscription]bool
-	broadcast chan *DeliveryTrackingMessage
-	register chan *TrackingSubscription
-	unregister chan *TrackingSubscription
-	mu sync.RWMutex
+	broadcast     chan *DeliveryTrackingMessage
+	register      chan *TrackingSubscription
+	unregister    chan *TrackingSubscription
+	mu            sync.RWMutex
 }
 
 // NewTrackingHub creates a new tracking hub.
 func NewTrackingHub() *TrackingHub {
 	return &TrackingHub{
 		subscriptions: make(map[*TrackingSubscription]bool),
-		broadcast: make(chan *DeliveryTrackingMessage, 256),
-		register: make(chan *TrackingSubscription),
-		unregister: make(chan *TrackingSubscription),
+		broadcast:     make(chan *DeliveryTrackingMessage, 256),
+		register:      make(chan *TrackingSubscription),
+		unregister:    make(chan *TrackingSubscription),
 	}
 }
 
@@ -189,11 +189,11 @@ func LogisticTrackingWebSocket(c *gin.Context) {
 	subscribeAll := c.Query("all") == "true"
 
 	sub := &TrackingSubscription{
-		Conn: conn,
-		BusinessID: businessID,
-		DriverIDs: driverIDs,
-		DeliveryIDs: deliveryIDs,
-		ZoneIDs: zoneIDs,
+		Conn:         conn,
+		BusinessID:   businessID,
+		DriverIDs:    driverIDs,
+		DeliveryIDs:  deliveryIDs,
+		ZoneIDs:      zoneIDs,
 		SubscribeAll: subscribeAll,
 	}
 
@@ -244,7 +244,7 @@ func LogisticTrackingWebSocket(c *gin.Context) {
 			// Handle ping
 			if msgType, ok := msg["type"].(string); ok && msgType == "ping" {
 				conn.WriteJSON(map[string]interface{}{
-					"type": "pong",
+					"type":      "pong",
 					"timestamp": time.Now(),
 				})
 			}
@@ -260,7 +260,7 @@ func LogisticTrackingWebSocket(c *gin.Context) {
 		case <-ticker.C:
 			conn.SetWriteDeadline(time.Now().Add(10 * time.Second))
 			if err := conn.WriteJSON(map[string]interface{}{
-				"type": "ping",
+				"type":      "ping",
 				"timestamp": time.Now(),
 			}); err != nil {
 				return
@@ -272,15 +272,15 @@ func LogisticTrackingWebSocket(c *gin.Context) {
 // BroadcastDeliveryLocation broadcasts a driver location update for a delivery.
 func BroadcastDeliveryLocation(deliveryID, driverID uint, lat, lng float64, speed, heading, accuracy float64) {
 	msg := &DeliveryTrackingMessage{
-		Type: "LOCATION_UPDATE",
-		Timestamp: time.Now().UTC(),
+		Type:       "LOCATION_UPDATE",
+		Timestamp:  time.Now().UTC(),
 		DeliveryID: &deliveryID,
-		DriverID: &driverID,
-		Latitude: lat,
-		Longitude: lng,
-		Speed: speed,
-		Heading: heading,
-		Accuracy: accuracy,
+		DriverID:   &driverID,
+		Latitude:   lat,
+		Longitude:  lng,
+		Speed:      speed,
+		Heading:    heading,
+		Accuracy:   accuracy,
 	}
 	GlobalTrackingHub.broadcast <- msg
 }
@@ -288,11 +288,11 @@ func BroadcastDeliveryLocation(deliveryID, driverID uint, lat, lng float64, spee
 // BroadcastDeliveryStatusChange broadcasts a delivery status change.
 func BroadcastDeliveryStatusChange(deliveryID uint, oldStatus, newStatus string) {
 	msg := &DeliveryTrackingMessage{
-		Type: "STATUS_CHANGE",
-		Timestamp: time.Now().UTC(),
+		Type:       "STATUS_CHANGE",
+		Timestamp:  time.Now().UTC(),
 		DeliveryID: &deliveryID,
-		OldStatus: oldStatus,
-		NewStatus: newStatus,
+		OldStatus:  oldStatus,
+		NewStatus:  newStatus,
 	}
 	GlobalTrackingHub.broadcast <- msg
 }
@@ -300,11 +300,11 @@ func BroadcastDeliveryStatusChange(deliveryID uint, oldStatus, newStatus string)
 // BroadcastDeliveryEvent broadcasts a delivery event (pickup, delivered, etc.).
 func BroadcastDeliveryEvent(deliveryID uint, eventType string, eventData map[string]interface{}) {
 	msg := &DeliveryTrackingMessage{
-		Type: "DELIVERY_EVENT",
-		Timestamp: time.Now().UTC(),
+		Type:       "DELIVERY_EVENT",
+		Timestamp:  time.Now().UTC(),
 		DeliveryID: &deliveryID,
-		EventType: eventType,
-		EventData: eventData,
+		EventType:  eventType,
+		EventData:  eventData,
 	}
 	GlobalTrackingHub.broadcast <- msg
 }
@@ -312,11 +312,11 @@ func BroadcastDeliveryEvent(deliveryID uint, eventType string, eventData map[str
 // BroadcastDriverEvent broadcasts a driver event (shift start/end, online/offline).
 func BroadcastDriverEvent(driverID uint, driverName, vehiclePlate, eventType string) {
 	msg := &DeliveryTrackingMessage{
-		Type: "DRIVER_EVENT",
-		Timestamp: time.Now().UTC(),
-		DriverID: &driverID,
-		DriverEvent: eventType,
-		DriverName: driverName,
+		Type:         "DRIVER_EVENT",
+		Timestamp:    time.Now().UTC(),
+		DriverID:     &driverID,
+		DriverEvent:  eventType,
+		DriverName:   driverName,
 		VehiclePlate: vehiclePlate,
 	}
 	GlobalTrackingHub.broadcast <- msg
@@ -335,13 +335,13 @@ func LogisticTrackingSubscribe(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"websocket_url": wsURL,
+		"websocket_url":     wsURL,
 		"token_query_param": "token",
 		"subscription_filters": gin.H{
-			"driver_ids": "comma-separated driver IDs",
+			"driver_ids":   "comma-separated driver IDs",
 			"delivery_ids": "comma-separated delivery IDs",
-			"zone_ids": "comma-separated zone IDs",
-			"all": "true/false - subscribe to all events",
+			"zone_ids":     "comma-separated zone IDs",
+			"all":          "true/false - subscribe to all events",
 		},
 		"message_types": []string{
 			"LOCATION_UPDATE",
@@ -360,7 +360,7 @@ func LogisticTrackingActiveConnections(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"active_connections": count,
-		"timestamp": time.Now().UTC(),
+		"timestamp":          time.Now().UTC(),
 	})
 }
 
@@ -388,13 +388,13 @@ func LogisticDriverLocationUpdate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var req struct {
-		DriverID uint `json:"driver_id" form:"driver_id" binding:"required"`
-		Latitude float64 `json:"latitude" form:"latitude" binding:"required"`
-		Longitude float64 `json:"longitude" form:"longitude" binding:"required"`
-		Speed float64 `json:"speed,omitempty" form:"speed"`
-		Heading float64 `json:"heading,omitempty" form:"heading"`
-		Accuracy float64 `json:"accuracy,omitempty" form:"accuracy"`
-		DeliveryID *uint `json:"delivery_id,omitempty" form:"delivery_id"`
+		DriverID   uint    `json:"driver_id" form:"driver_id" binding:"required"`
+		Latitude   float64 `json:"latitude" form:"latitude" binding:"required"`
+		Longitude  float64 `json:"longitude" form:"longitude" binding:"required"`
+		Speed      float64 `json:"speed,omitempty" form:"speed"`
+		Heading    float64 `json:"heading,omitempty" form:"heading"`
+		Accuracy   float64 `json:"accuracy,omitempty" form:"accuracy"`
+		DeliveryID *uint   `json:"delivery_id,omitempty" form:"delivery_id"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -432,7 +432,7 @@ func LogisticDriverLocationUpdate(c *gin.Context) {
 	BroadcastDeliveryLocation(0, req.DriverID, req.Latitude, req.Longitude, req.Speed, req.Heading, req.Accuracy)
 
 	c.JSON(http.StatusOK, gin.H{
-		"message": "location updated",
+		"message":   "location updated",
 		"driver_id": req.DriverID,
 		"timestamp": time.Now().UTC(),
 	})
@@ -459,8 +459,8 @@ func LogisticDeliveryLocationHistory(c *gin.Context) {
 	history := []gin.H{
 		{
 			"timestamp": call.CreatedAt,
-			"event": "CREATED",
-			"latitude": call.PickupLatitude,
+			"event":     "CREATED",
+			"latitude":  call.PickupLatitude,
 			"longitude": call.PickupLongitude,
 		},
 	}
@@ -468,19 +468,17 @@ func LogisticDeliveryLocationHistory(c *gin.Context) {
 	if call.AcceptedAt != nil {
 		history = append(history, gin.H{
 			"timestamp": *call.AcceptedAt,
-			"event": "ASSIGNED",
-			"latitude": call.PickupLatitude,
+			"event":     "ASSIGNED",
+			"latitude":  call.PickupLatitude,
 			"longitude": call.PickupLongitude,
 		})
 	}
 
-
-
 	if call.CompletedAt != nil {
 		history = append(history, gin.H{
 			"timestamp": *call.CompletedAt,
-			"event": "DELIVERED",
-			"latitude": call.DestLatitude,
+			"event":     "DELIVERED",
+			"latitude":  call.DestLatitude,
 			"longitude": call.DestLongitude,
 		})
 	}

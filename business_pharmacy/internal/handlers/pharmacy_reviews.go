@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/feedback"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/feedback"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -99,7 +99,7 @@ func PharmacyReviewModerate(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type moderateReq struct {
-		IsApproved  bool   `json:"is_approved" binding:"required"`
+		IsApproved   bool   `json:"is_approved" binding:"required"`
 		RejectReason string `json:"reject_reason,omitempty"`
 	}
 	var req moderateReq
@@ -135,18 +135,22 @@ func PharmacyReviewStats(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	var stats vendors.VendorReviewStats
+	var total, approved int64
 
 	// Total reviews
 	database.DB.Model(&feedback.Review{}).
 		Joins("JOIN products ON products.id = reviews.product_id").
 		Where("products.business_id = ?", businessID).
-		Count(&stats.TotalReviews)
+		Count(&total)
 
 	// Approved reviews
 	database.DB.Model(&feedback.Review{}).
 		Joins("JOIN products ON products.id = reviews.product_id").
 		Where("products.business_id = ? AND is_approved = ? AND is_verified = ?", businessID, true, true).
-		Count(&stats.ApprovedReviews)
+		Count(&approved)
+
+	stats.TotalReviews = int(total)
+	stats.ApprovedReviews = int(approved)
 
 	// Average rating (approved only)
 	database.DB.Model(&feedback.Review{}).

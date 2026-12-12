@@ -1,9 +1,9 @@
 package cron
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/models/products"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/models/products"
 	"log"
 	"time"
 
@@ -54,19 +54,19 @@ func createReorderAlert(db *gorm.DB, businessID uint, productID uint, productNam
 	}
 
 	alert := notifications.Notification{
-		BusinessID:  &businessID,
-		Type:        "REORDER_ALERT",
-		Title:       "Reorder Required",
-		Message:     productName + " stock (" + ftoa(currentStock) + ") at or below reorder point (" + ftoa(reorderPoint) + ")",
-		ReferenceID: &productID,
+		BusinessID:    &businessID,
+		Type:          "REORDER_ALERT",
+		Title:         "Reorder Required",
+		Message:       productName + " stock (" + ftoa(currentStock) + ") at or below reorder point (" + ftoa(reorderPoint) + ")",
+		ReferenceID:   &productID,
 		ReferenceType: "product",
-		Priority:    urgency,
+		Priority:      urgency,
 		Metadata: map[string]any{
-			"product_id":      productID,
-			"current_stock":   currentStock,
-			"reorder_point":   reorderPoint,
-			"suggested_qty":   suggestedQty,
-			"product_name":    productName,
+			"product_id":    productID,
+			"current_stock": currentStock,
+			"reorder_point": reorderPoint,
+			"suggested_qty": suggestedQty,
+			"product_name":  productName,
 		},
 	}
 	db.Create(&alert)

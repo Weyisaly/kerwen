@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -32,25 +32,25 @@ func ListPaymentMethods(c *gin.Context) {
 	for _, m := range methods {
 		resp := m.ToResponse()
 		items = append(items, gin.H{
-			"id":               resp.ID,
-			"type":             resp.Type,
-			"brand":            resp.Brand,
-			"last4":            resp.Last4,
-			"expiry_month":     resp.ExpiryMonth,
-			"expiry_year":      resp.ExpiryYear,
-			"cardholder_name":  resp.CardholderName,
-			"wallet_type":      resp.WalletType,
-			"bank_name":        resp.BankName,
-			"account_last4":    resp.AccountLast4,
-			"bnpl_provider":    resp.BNPLProvider,
-			"is_default":       resp.IsDefault,
-			"is_active":        resp.IsActive,
-			"is_verified":      resp.IsVerified,
-			"is_expired":       resp.IsExpired,
-			"display_name":     resp.DisplayName,
-			"last_used_at":     resp.LastUsedAt,
-			"use_count":        resp.UseCount,
-			"created_at":       resp.CreatedAt,
+			"id":              resp.ID,
+			"type":            resp.Type,
+			"brand":           resp.Brand,
+			"last4":           resp.Last4,
+			"expiry_month":    resp.ExpiryMonth,
+			"expiry_year":     resp.ExpiryYear,
+			"cardholder_name": resp.CardholderName,
+			"wallet_type":     resp.WalletType,
+			"bank_name":       resp.BankName,
+			"account_last4":   resp.AccountLast4,
+			"bnpl_provider":   resp.BNPLProvider,
+			"is_default":      resp.IsDefault,
+			"is_active":       resp.IsActive,
+			"is_verified":     resp.IsVerified,
+			"is_expired":      resp.IsExpired,
+			"display_name":    resp.DisplayName,
+			"last_used_at":    resp.LastUsedAt,
+			"use_count":       resp.UseCount,
+			"created_at":      resp.CreatedAt,
 		})
 	}
 
@@ -86,22 +86,22 @@ func SavePaymentMethod(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Type                     string  `json:"type" binding:"required"`        // CARD, WALLET, BANK_ACCOUNT, BNPL
-		Brand                    string  `json:"brand"`                            // VISA, MASTERCARD, etc.
-		Token                    string  `json:"token" binding:"required"`         // Gateway token
-		Last4                    string  `json:"last4" binding:"required"`
-		ExpiryMonth              int     `json:"expiry_month"`
-		ExpiryYear               int     `json:"expiry_year"`
-		CardholderName           string  `json:"cardholder_name"`
-		WalletType               string  `json:"wallet_type"`                      // apple_pay, google_pay
-		DeviceToken              string  `json:"device_token"`
-		BankName                 string  `json:"bank_name"`
-		AccountLast4             string  `json:"account_last4"`
-		BNPLProvider             string  `json:"bnpl_provider"`
-		Gateway                  string  `json:"gateway" binding:"required"`       // stripe, local_bank, etc.
-		GatewayCustomerID        string  `json:"gateway_customer_id"`
-		GatewayPaymentMethodID   string  `json:"gateway_payment_method_id"`
-		IsDefault                bool    `json:"is_default"`
+		Type                   string `json:"type" binding:"required"`  // CARD, WALLET, BANK_ACCOUNT, BNPL
+		Brand                  string `json:"brand"`                    // VISA, MASTERCARD, etc.
+		Token                  string `json:"token" binding:"required"` // Gateway token
+		Last4                  string `json:"last4" binding:"required"`
+		ExpiryMonth            int    `json:"expiry_month"`
+		ExpiryYear             int    `json:"expiry_year"`
+		CardholderName         string `json:"cardholder_name"`
+		WalletType             string `json:"wallet_type"` // apple_pay, google_pay
+		DeviceToken            string `json:"device_token"`
+		BankName               string `json:"bank_name"`
+		AccountLast4           string `json:"account_last4"`
+		BNPLProvider           string `json:"bnpl_provider"`
+		Gateway                string `json:"gateway" binding:"required"` // stripe, local_bank, etc.
+		GatewayCustomerID      string `json:"gateway_customer_id"`
+		GatewayPaymentMethodID string `json:"gateway_payment_method_id"`
+		IsDefault              bool   `json:"is_default"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -281,14 +281,14 @@ func GetPaymentGateways(c *gin.Context) {
 	for _, cfg := range configs {
 		if cfg.IsActive {
 			result = append(result, gin.H{
-				"type":                string(cfg.Type),
-				"name":                cfg.Name,
-				"supported_methods":   cfg.SupportedMethods,
+				"type":                 string(cfg.Type),
+				"name":                 cfg.Name,
+				"supported_methods":    cfg.SupportedMethods,
 				"supported_currencies": cfg.SupportedCurrencies,
-				"min_amount":          cfg.MinAmount,
-				"max_amount":          cfg.MaxAmount,
-				"fee_percent":         cfg.FeePercent,
-				"fee_fixed":           cfg.FeeFixed,
+				"min_amount":           cfg.MinAmount,
+				"max_amount":           cfg.MaxAmount,
+				"fee_percent":          cfg.FeePercent,
+				"fee_fixed":            cfg.FeeFixed,
 			})
 		}
 	}
@@ -301,14 +301,14 @@ func CreatePaymentIntent(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		OrderID                *uint   `json:"order_id"`
-		Amount                 float64 `json:"amount" binding:"required,gt=0"`
-		CurrencyCode           string  `json:"currency_code"`
-		Gateway                string  `json:"gateway" binding:"required"`
-		SavedPaymentMethodID   *uint   `json:"saved_payment_method_id"`
-		PaymentMethodType      string  `json:"payment_method_type"` // card, wallet, bank_transfer, bnpl
-		ReturnURL              string  `json:"return_url"`
-		Description            string  `json:"description"`
+		OrderID              *uint   `json:"order_id"`
+		Amount               float64 `json:"amount" binding:"required,gt=0"`
+		CurrencyCode         string  `json:"currency_code"`
+		Gateway              string  `json:"gateway" binding:"required"`
+		SavedPaymentMethodID *uint   `json:"saved_payment_method_id"`
+		PaymentMethodType    string  `json:"payment_method_type"` // card, wallet, bank_transfer, bnpl
+		ReturnURL            string  `json:"return_url"`
+		Description          string  `json:"description"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -357,17 +357,17 @@ func CreatePaymentIntent(c *gin.Context) {
 	}
 
 	intent := &orders.PaymentIntent{
-		CustomerID:            customerID,
-		OrderID:               req.OrderID,
-		Gateway:               gatewayType,
-		Amount:                req.Amount,
-		CurrencyCode:          req.CurrencyCode,
-		Status:                orders.PaymentIntentStatusCreated,
-		SavedPaymentMethodID:  req.SavedPaymentMethodID,
-		PaymentMethodType:     req.PaymentMethodType,
-		ReturnURL:             req.ReturnURL,
-		Description:           req.Description,
-		Metadata:              datatypes.NewJSONType(map[string]any{}),
+		CustomerID:           customerID,
+		OrderID:              req.OrderID,
+		Gateway:              gatewayType,
+		Amount:               req.Amount,
+		CurrencyCode:         req.CurrencyCode,
+		Status:               orders.PaymentIntentStatusCreated,
+		SavedPaymentMethodID: req.SavedPaymentMethodID,
+		PaymentMethodType:    req.PaymentMethodType,
+		ReturnURL:            req.ReturnURL,
+		Description:          req.Description,
+		Metadata:             datatypes.NewJSONType(map[string]any{}),
 	}
 
 	if err := database.DB.Create(intent).Error; err != nil {
@@ -379,7 +379,7 @@ func CreatePaymentIntent(c *gin.Context) {
 	// Mock response for now
 	clientSecret := "pi_mock_" + strconv.FormatUint(uint64(intent.ID), 10)
 	nextAction := map[string]any{
-		"type":        "redirect",
+		"type":         "redirect",
 		"redirect_url": "https://pay.example.com/pi_" + strconv.FormatUint(uint64(intent.ID), 10),
 	}
 
@@ -391,13 +391,13 @@ func CreatePaymentIntent(c *gin.Context) {
 
 	c.JSON(http.StatusOK, gin.H{
 		"payment_intent": gin.H{
-			"id":              intent.ID,
-			"client_secret":   clientSecret,
-			"next_action":     nextAction,
-			"amount":          intent.Amount,
-			"currency":        intent.CurrencyCode,
-			"status":          intent.Status,
-			"gateway":         intent.Gateway,
+			"id":            intent.ID,
+			"client_secret": clientSecret,
+			"next_action":   nextAction,
+			"amount":        intent.Amount,
+			"currency":      intent.CurrencyCode,
+			"status":        intent.Status,
+			"gateway":       intent.Gateway,
 		},
 	})
 }
@@ -651,39 +651,39 @@ func paymentIntentToResponse(p *orders.PaymentIntent) gin.H {
 	}
 
 	return gin.H{
-		"id":                     p.ID,
-		"gateway":                string(p.Gateway),
-		"gateway_intent_id":      p.GatewayIntentID,
-		"amount":                 p.Amount,
-		"currency_code":          p.CurrencyCode,
-		"status":                 string(p.Status),
-		"payment_method_type":    p.PaymentMethodType,
+		"id":                      p.ID,
+		"gateway":                 string(p.Gateway),
+		"gateway_intent_id":       p.GatewayIntentID,
+		"amount":                  p.Amount,
+		"currency_code":           p.CurrencyCode,
+		"status":                  string(p.Status),
+		"payment_method_type":     p.PaymentMethodType,
 		"saved_payment_method_id": p.SavedPaymentMethodID,
-		"client_secret":          p.ClientSecret,
-		"next_action":            p.NextAction.Data(),
-		"return_url":             p.ReturnURL,
-		"description":            p.Description,
-		"processed_at":           p.ProcessedAt,
-		"failed_at":              p.FailedAt,
-		"failed_reason":          p.FailedReason,
-		"refunded_amount":        p.RefundedAmount,
-		"refunds":                refunds,
-		"created_at":             p.CreatedAt,
-		"updated_at":             p.UpdatedAt,
+		"client_secret":           p.ClientSecret,
+		"next_action":             p.NextAction.Data(),
+		"return_url":              p.ReturnURL,
+		"description":             p.Description,
+		"processed_at":            p.ProcessedAt,
+		"failed_at":               p.FailedAt,
+		"failed_reason":           p.FailedReason,
+		"refunded_amount":         p.RefundedAmount,
+		"refunds":                 refunds,
+		"created_at":              p.CreatedAt,
+		"updated_at":              p.UpdatedAt,
 	}
 }
 
 func refundToResponse(r *orders.PaymentRefund) gin.H {
 	return gin.H{
-		"id":                  r.ID,
-		"gateway_refund_id":   r.GatewayRefundID,
-		"amount":              r.Amount,
-		"currency_code":       r.CurrencyCode,
-		"reason":              r.Reason,
-		"status":              r.Status,
-		"processed_at":        r.ProcessedAt,
-		"failed_reason":       r.FailedReason,
-		"created_at":          r.CreatedAt,
+		"id":                r.ID,
+		"gateway_refund_id": r.GatewayRefundID,
+		"amount":            r.Amount,
+		"currency_code":     r.CurrencyCode,
+		"reason":            r.Reason,
+		"status":            r.Status,
+		"processed_at":      r.ProcessedAt,
+		"failed_reason":     r.FailedReason,
+		"created_at":        r.CreatedAt,
 	}
 }
 

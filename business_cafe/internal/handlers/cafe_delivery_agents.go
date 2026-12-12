@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/users"
-	"caravan/pkg/models/vendors"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/models/vendors"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 
@@ -49,15 +49,15 @@ func CafeDeliveryAgentCreate(c *gin.Context) {
 	}
 
 	agent := users.DeliveryAgent{
-		BusinessID: &businessID,
-		Login:      req.Phone, // Use phone as login for now
-		Password:   "changeme", // Default password
-		Name:       req.FirstName + " " + req.LastName,
-		PhoneNumber: req.Phone,
-		Email:      req.Email,
-		VehicleType: req.VehicleType,
+		BusinessID:    &businessID,
+		Login:         req.Phone,  // Use phone as login for now
+		Password:      "changeme", // Default password
+		Name:          req.FirstName + " " + req.LastName,
+		PhoneNumber:   req.Phone,
+		Email:         req.Email,
+		VehicleType:   req.VehicleType,
 		VehicleNumber: req.VehiclePlate,
-		Status:     "available",
+		Status:        "available",
 	}
 
 	if err := database.DB.Create(&agent).Error; err != nil {

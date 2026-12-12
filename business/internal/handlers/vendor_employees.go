@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -166,7 +166,7 @@ func VendorEmployeeShiftStart(c *gin.Context) {
 
 	now := time.Now().UTC()
 	if err := database.DB.Model(&e).Updates(map[string]any{
-		"is_on_shift":     true,
+		"is_on_shift":      true,
 		"last_shift_start": &now,
 	}).Error; err != nil {
 		utils.InternalError(c, err)
@@ -193,7 +193,7 @@ func VendorEmployeeShiftEnd(c *gin.Context) {
 
 	now := time.Now().UTC()
 	if err := database.DB.Model(&e).Updates(map[string]any{
-		"is_on_shift":   false,
+		"is_on_shift":    false,
 		"last_shift_end": &now,
 	}).Error; err != nil {
 		utils.InternalError(c, err)

@@ -1,10 +1,10 @@
 package router
 
 import (
-	"caravan/auth"
 	"caravan/internal/handlers"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
 	"net/http"
 	"os"
 
@@ -40,13 +40,13 @@ func Setup() *gin.Engine {
 
 		// Public Business Logistic Auth endpoints
 		group.POST("/business-logistic/login", handlers.BusinessLogisticLogin)
-		group.POST("/business-logistic/refresh", auth.RefreshTokenHandler)
+		group.POST("/business-logistic/refresh", handlers.RefreshTokenHandler)
 		group.POST("/business-logistic/password/forgot", handlers.BusinessLogisticForgotPassword)
 		group.POST("/business-logistic/password/verify-otp", handlers.BusinessLogisticVerifyResetOTP)
 		group.POST("/business-logetic/password/reset", handlers.BusinessLogisticResetPassword)
 
 		group.POST("/auth/login", handlers.BusinessLogisticLogin)
-		group.POST("/auth/refresh-token", auth.RefreshTokenHandler)
+		group.POST("/auth/refresh-token", handlers.RefreshTokenHandler)
 		group.POST("/auth/password/forgot", handlers.BusinessLogisticForgotPassword)
 		group.POST("/auth/password/verify-otp", handlers.BusinessLogisticVerifyResetOTP)
 		group.POST("/auth/password/reset", handlers.BusinessLogisticResetPassword)

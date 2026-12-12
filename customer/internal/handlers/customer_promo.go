@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -22,11 +22,11 @@ func ValidatePromoCode(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Code         string  `json:"code" form:"code" binding:"required"`
-		OrderAmount  float64 `json:"order_amount" form:"order_amount"`
-		BusinessIDs  []uint  `json:"business_ids" form:"business_ids"`
-		CategoryIDs  []uint  `json:"category_ids" form:"category_ids"`
-		OrderType    string  `json:"order_type" form:"order_type"`
+		Code        string  `json:"code" form:"code" binding:"required"`
+		OrderAmount float64 `json:"order_amount" form:"order_amount"`
+		BusinessIDs []uint  `json:"business_ids" form:"business_ids"`
+		CategoryIDs []uint  `json:"category_ids" form:"category_ids"`
+		OrderType   string  `json:"order_type" form:"order_type"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -64,9 +64,9 @@ func ValidatePromoCode(c *gin.Context) {
 	discount := promo.CalculateDiscount(req.OrderAmount, nil, now)
 
 	c.JSON(http.StatusOK, gin.H{
-		"valid":        true,
-		"promo":        promoToResponse(promo),
-		"discount":     discount,
+		"valid":         true,
+		"promo":         promoToResponse(promo),
+		"discount":      discount,
 		"discount_type": promo.Type,
 	})
 }
@@ -76,11 +76,11 @@ func ApplyPromoToCheckout(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Code         string  `json:"code" form:"code" binding:"required"`
-		OrderAmount  float64 `json:"order_amount" form:"order_amount"`
-		BusinessIDs  []uint  `json:"business_ids" form:"business_ids"`
-		CategoryIDs  []uint  `json:"category_ids" form:"category_ids"`
-		OrderType    string  `json:"order_type" form:"order_type"`
+		Code        string  `json:"code" form:"code" binding:"required"`
+		OrderAmount float64 `json:"order_amount" form:"order_amount"`
+		BusinessIDs []uint  `json:"business_ids" form:"business_ids"`
+		CategoryIDs []uint  `json:"category_ids" form:"category_ids"`
+		OrderType   string  `json:"order_type" form:"order_type"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -116,18 +116,18 @@ func ApplyPromoToCheckout(c *gin.Context) {
 
 	// Record usage
 	if err := promo.RecordUsage(database.DB, customerID, 0, discount, req.OrderAmount, map[string]any{
-		"business_ids":  req.BusinessIDs,
-		"category_ids":  req.CategoryIDs,
-		"order_type":    req.OrderType,
+		"business_ids": req.BusinessIDs,
+		"category_ids": req.CategoryIDs,
+		"order_type":   req.OrderType,
 	}); err != nil {
 		utils.InternalError(c, err)
 		return
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"applied":      true,
-		"promo":        promoToResponse(promo),
-		"discount":     discount,
+		"applied":       true,
+		"promo":         promoToResponse(promo),
+		"discount":      discount,
 		"discount_type": promo.Type,
 	})
 }
@@ -327,30 +327,30 @@ func AdminDeletePromo(c *gin.Context) {
 
 func promoToResponse(p orders.CustomerPromo) gin.H {
 	return gin.H{
-		"id":                  p.ID,
-		"code":                p.Code,
-		"name":                p.Name,
-		"description":         p.Description,
-		"type":                string(p.Type),
-		"value":               p.Value,
-		"max_discount":        p.MaxDiscount,
-		"min_order_amount":    p.MinOrderAmount,
-		"max_uses_total":      p.MaxUsesTotal,
-		"max_uses_per_user":   p.MaxUsesPerUser,
-		"used_count":          p.UsedCount,
-		"valid_from":          p.ValidFrom,
-		"valid_to":            p.ValidTo,
-		"target_audience":     string(p.TargetAudience),
-		"target_tier":         p.TargetTier,
-		"target_business_ids": p.TargetBusinessIDs.Data(),
-		"target_category_ids": p.TargetCategoryIDs.Data(),
+		"id":                   p.ID,
+		"code":                 p.Code,
+		"name":                 p.Name,
+		"description":          p.Description,
+		"type":                 string(p.Type),
+		"value":                p.Value,
+		"max_discount":         p.MaxDiscount,
+		"min_order_amount":     p.MinOrderAmount,
+		"max_uses_total":       p.MaxUsesTotal,
+		"max_uses_per_user":    p.MaxUsesPerUser,
+		"used_count":           p.UsedCount,
+		"valid_from":           p.ValidFrom,
+		"valid_to":             p.ValidTo,
+		"target_audience":      string(p.TargetAudience),
+		"target_tier":          p.TargetTier,
+		"target_business_ids":  p.TargetBusinessIDs.Data(),
+		"target_category_ids":  p.TargetCategoryIDs.Data(),
 		"exclude_business_ids": p.ExcludeBusinessIDs.Data(),
 		"exclude_category_ids": p.ExcludeCategoryIDs.Data(),
-		"target_order_types":  p.TargetOrderTypes.Data(),
-		"status":              string(p.Status),
-		"is_auto_apply":       p.IsAutoApply,
-		"created_at":          p.CreatedAt,
-		"updated_at":          p.UpdatedAt,
+		"target_order_types":   p.TargetOrderTypes.Data(),
+		"status":               string(p.Status),
+		"is_auto_apply":        p.IsAutoApply,
+		"created_at":           p.CreatedAt,
+		"updated_at":           p.UpdatedAt,
 	}
 }
 

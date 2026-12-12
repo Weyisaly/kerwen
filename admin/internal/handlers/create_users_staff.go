@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/auth"
-	"caravan/pkg/database"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"net/http"
 
 	"github.com/gin-gonic/gin"

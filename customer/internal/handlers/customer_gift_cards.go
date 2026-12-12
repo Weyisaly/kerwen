@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -50,16 +50,16 @@ func PurchaseGiftCard(c *gin.Context) {
 	}
 
 	cardReq := orders.CreateGiftCardRequest{
-		RecipientEmail:      req.RecipientEmail,
-		RecipientPhone:      req.RecipientPhone,
-		RecipientName:       req.RecipientName,
-		Message:             req.Message,
-		Type:                orders.GiftCardType(strings.ToUpper(req.Type)),
-		DesignID:            req.DesignID,
-		Amount:              req.Amount,
-		CurrencyCode:        req.CurrencyCode,
-		ExpiresAt:           expiresAt,
-		DeliveryAddressID:   req.DeliveryAddressID,
+		RecipientEmail:    req.RecipientEmail,
+		RecipientPhone:    req.RecipientPhone,
+		RecipientName:     req.RecipientName,
+		Message:           req.Message,
+		Type:              orders.GiftCardType(strings.ToUpper(req.Type)),
+		DesignID:          req.DesignID,
+		Amount:            req.Amount,
+		CurrencyCode:      req.CurrencyCode,
+		ExpiresAt:         expiresAt,
+		DeliveryAddressID: req.DeliveryAddressID,
 	}
 
 	giftCardService := orders.NewGiftCardService(database.DB)
@@ -239,9 +239,9 @@ func RedeemGiftCard(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Token      string  `json:"token" binding:"required"` // Or code
-		OrderID    uint    `json:"order_id" binding:"required"`
-		Amount     float64 `json:"amount" binding:"required,gt=0"`
+		Token   string  `json:"token" binding:"required"` // Or code
+		OrderID uint    `json:"order_id" binding:"required"`
+		Amount  float64 `json:"amount" binding:"required,gt=0"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -301,21 +301,21 @@ func giftCardToResponse(card orders.GiftCard) gin.H {
 	}
 
 	return gin.H{
-		"id":                card.ID,
-		"code":              card.Code,
-		"type":              string(card.Type),
-		"design_name":       designName,
-		"design_image":      designImage,
-		"initial_amount":    card.InitialAmount,
-		"current_balance":   card.CurrentBalance,
-		"currency_code":     card.CurrencyCode,
-		"status":            string(card.Status),
-		"expires_at":        expiresAt,
-		"recipient_name":    card.RecipientName,
-		"recipient_email":   card.RecipientEmail,
-		"recipient_phone":   card.RecipientPhone,
-		"purchaser_id":      card.PurchaserID,
-		"created_at":        card.CreatedAt,
+		"id":              card.ID,
+		"code":            card.Code,
+		"type":            string(card.Type),
+		"design_name":     designName,
+		"design_image":    designImage,
+		"initial_amount":  card.InitialAmount,
+		"current_balance": card.CurrentBalance,
+		"currency_code":   card.CurrencyCode,
+		"status":          string(card.Status),
+		"expires_at":      expiresAt,
+		"recipient_name":  card.RecipientName,
+		"recipient_email": card.RecipientEmail,
+		"recipient_phone": card.RecipientPhone,
+		"purchaser_id":    card.PurchaserID,
+		"created_at":      card.CreatedAt,
 	}
 }
 
@@ -345,29 +345,29 @@ func giftCardToDetailResponse(card orders.GiftCard) gin.H {
 
 func giftCardTransactionToResponse(t orders.GiftCardTransaction) gin.H {
 	return gin.H{
-		"id":               t.ID,
-		"type":             string(t.Type),
-		"amount":           t.Amount,
-		"balance_after":    t.BalanceAfter,
-		"reference_id":     t.ReferenceID,
-		"reference_type":   t.ReferenceType,
-		"description":      t.Description,
-		"processed_at":     t.ProcessedAt,
-		"created_at":       t.CreatedAt,
+		"id":             t.ID,
+		"type":           string(t.Type),
+		"amount":         t.Amount,
+		"balance_after":  t.BalanceAfter,
+		"reference_id":   t.ReferenceID,
+		"reference_type": t.ReferenceType,
+		"description":    t.Description,
+		"processed_at":   t.ProcessedAt,
+		"created_at":     t.CreatedAt,
 	}
 }
 
 func designToResponse(d orders.GiftCardDesign) gin.H {
 	return gin.H{
-		"id":                 d.ID,
-		"name":               d.Name,
-		"description":        d.Description,
-		"category":           d.Category,
-		"image_url":          d.ImageURL,
-		"back_image_url":     d.BackImageURL,
-		"thumbnail_url":      d.ThumbnailURL,
+		"id":                  d.ID,
+		"name":                d.Name,
+		"description":         d.Description,
+		"category":            d.Category,
+		"image_url":           d.ImageURL,
+		"back_image_url":      d.BackImageURL,
+		"thumbnail_url":       d.ThumbnailURL,
 		"customizable_fields": d.CustomizableFields,
-		"is_premium":         d.IsPremium,
-		"sort_order":         d.SortOrder,
+		"is_premium":          d.IsPremium,
+		"sort_order":          d.SortOrder,
 	}
 }

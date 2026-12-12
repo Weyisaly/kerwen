@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/analytics"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/analytics"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -447,47 +447,47 @@ func RunReport(c *gin.Context) {
 
 func eventToResponse(e analytics.AnalyticsEvent) gin.H {
 	return gin.H{
-		"id":               e.ID,
-		"event_type":       string(e.EventType),
-		"event_name":       e.EventName,
-		"entity_type":      e.EntityType,
-		"entity_id":        e.EntityID,
-		"properties":       e.Properties.Data(),
-		"platform":         e.Platform,
-		"app_version":      e.AppVersion,
-		"timestamp":        e.Timestamp,
-		"received_at":      e.ReceivedAt,
+		"id":          e.ID,
+		"event_type":  string(e.EventType),
+		"event_name":  e.EventName,
+		"entity_type": e.EntityType,
+		"entity_id":   e.EntityID,
+		"properties":  e.Properties.Data(),
+		"platform":    e.Platform,
+		"app_version": e.AppVersion,
+		"timestamp":   e.Timestamp,
+		"received_at": e.ReceivedAt,
 	}
 }
 
 func segmentToResponse(s analytics.CustomerSegment) gin.H {
 	return gin.H{
-		"id":              s.ID,
-		"name":            s.Name,
-		"description":     s.Description,
-		"rules":           s.Rules.Data(),
-		"member_count":    s.MemberCount,
-		"last_computed":   s.LastComputed,
-		"is_active":       s.IsActive,
-		"created_at":      s.CreatedAt,
+		"id":            s.ID,
+		"name":          s.Name,
+		"description":   s.Description,
+		"rules":         s.Rules.Data(),
+		"member_count":  s.MemberCount,
+		"last_computed": s.LastComputed,
+		"is_active":     s.IsActive,
+		"created_at":    s.CreatedAt,
 	}
 }
 
 func reportToResponse(r analytics.Report) gin.H {
 	return gin.H{
-		"id":              r.ID,
-		"name":            r.Name,
-		"description":     r.Description,
-		"type":            r.Type,
-		"format":          r.Format,
-		"parameters":      r.Parameters.Data(),
-		"schedule":        r.Schedule,
-		"last_run_at":     r.LastRunAt,
-		"next_run_at":     r.NextRunAt,
-		"status":          r.Status,
-		"error_message":   r.ErrorMessage,
-		"result_url":      r.ResultURL,
-		"row_count":       r.RowCount,
-		"created_at":      r.CreatedAt,
+		"id":            r.ID,
+		"name":          r.Name,
+		"description":   r.Description,
+		"type":          r.Type,
+		"format":        r.Format,
+		"parameters":    r.Parameters.Data(),
+		"schedule":      r.Schedule,
+		"last_run_at":   r.LastRunAt,
+		"next_run_at":   r.NextRunAt,
+		"status":        r.Status,
+		"error_message": r.ErrorMessage,
+		"result_url":    r.ResultURL,
+		"row_count":     r.RowCount,
+		"created_at":    r.CreatedAt,
 	}
 }

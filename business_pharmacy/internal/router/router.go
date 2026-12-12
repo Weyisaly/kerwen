@@ -1,10 +1,10 @@
 package router
 
 import (
-	"caravan/auth"
 	"caravan/internal/handlers"
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
 	"net/http"
 	"os"
 
@@ -40,13 +40,13 @@ func Setup() *gin.Engine {
 
 		// Public Business Pharmacy Auth endpoints
 		group.POST("/business-pharmacy/login", handlers.BusinessPharmacyLogin)
-		group.POST("/business-pharmacy/refresh", auth.RefreshTokenHandler)
+		group.POST("/business-pharmacy/refresh", handlers.RefreshTokenHandler)
 		group.POST("/business-pharmacy/password/forgot", handlers.BusinessPharmacyForgotPassword)
 		group.POST("/business-pharmacy/password/verify-otp", handlers.BusinessPharmacyVerifyResetOTP)
 		group.POST("/business-pharmacy/password/reset", handlers.BusinessPharmacyResetPassword)
 
 		group.POST("/auth/login", handlers.BusinessPharmacyLogin)
-		group.POST("/auth/refresh-token", auth.RefreshTokenHandler)
+		group.POST("/auth/refresh-token", handlers.RefreshTokenHandler)
 		group.POST("/auth/password/forgot", handlers.BusinessPharmacyForgotPassword)
 		group.POST("/auth/password/verify-otp", handlers.BusinessPharmacyVerifyResetOTP)
 		group.POST("/auth/password/reset", handlers.BusinessPharmacyResetPassword)

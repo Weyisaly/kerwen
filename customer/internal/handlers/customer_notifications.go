@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/notifications"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/notifications"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -21,12 +21,12 @@ func RegisterPushDevice(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Token      string `json:"token" binding:"required"`
-		Provider   string `json:"provider" binding:"required"` // firebase, apns, webpush
-		Platform   string `json:"platform"`                    // ios, android, web
-		AppVersion string `json:"app_version"`
+		Token       string `json:"token" binding:"required"`
+		Provider    string `json:"provider" binding:"required"` // firebase, apns, webpush
+		Platform    string `json:"platform"`                    // ios, android, web
+		AppVersion  string `json:"app_version"`
 		DeviceModel string `json:"device_model"`
-		OSVersion  string `json:"os_version"`
+		OSVersion   string `json:"os_version"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
@@ -120,8 +120,8 @@ func SendTestNotification(c *gin.Context) {
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
-		Title   string `json:"title" binding:"required"`
-		Body    string `json:"body" binding:"required"`
+		Title    string `json:"title" binding:"required"`
+		Body     string `json:"body" binding:"required"`
 		Template string `json:"template"` // Template name to use
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -135,8 +135,8 @@ func SendTestNotification(c *gin.Context) {
 		if err == nil {
 			// Render with test variables
 			variables := map[string]string{
-				"customer_name": "Тестовый пользователь",
-				"order_number":  "TEST-123",
+				"customer_name":  "Тестовый пользователь",
+				"order_number":   "TEST-123",
 				"estimated_time": "30 мин",
 			}
 			req.Title, req.Body = template.Render(variables)
@@ -235,17 +235,17 @@ func MarkNotificationAsRead(c *gin.Context) {
 
 func deviceToResponse(d *notifications.PushDevice) gin.H {
 	return gin.H{
-		"id":            d.ID,
-		"token":         d.Token[:8] + "****", // Mask token
-		"provider":      string(d.Provider),
-		"platform":      d.Platform,
-		"app_version":   d.AppVersion,
-		"device_model":  d.DeviceModel,
-		"os_version":    d.OSVersion,
-		"is_active":     d.IsActive,
-		"last_used_at":  d.LastUsedAt,
-		"topics":        d.Topics.Data(),
-		"created_at":    d.CreatedAt,
+		"id":           d.ID,
+		"token":        d.Token[:8] + "****", // Mask token
+		"provider":     string(d.Provider),
+		"platform":     d.Platform,
+		"app_version":  d.AppVersion,
+		"device_model": d.DeviceModel,
+		"os_version":   d.OSVersion,
+		"is_active":    d.IsActive,
+		"last_used_at": d.LastUsedAt,
+		"topics":       d.Topics.Data(),
+		"created_at":   d.CreatedAt,
 	}
 }
 
@@ -267,21 +267,21 @@ func templateToResponse(t notifications.NotificationTemplate) gin.H {
 
 func notificationToResponse(n notifications.PushNotification) gin.H {
 	return gin.H{
-		"id":                   n.ID,
-		"title":                n.Title,
-		"body":                 n.Body,
-		"image_url":            n.ImageURL,
-		"icon_url":             n.IconURL,
-		"click_action":         n.ClickAction,
-		"data":                 n.Data.Data(),
-		"priority":             string(n.Priority),
-		"status":               string(n.Status),
-		"sent_at":              n.SentAt,
-		"delivered_at":         n.DeliveredAt,
-		"failed_at":            n.FailedAt,
-		"failed_reason":        n.FailedReason,
-		"campaign_id":          n.CampaignID,
-		"template_id":          n.TemplateID,
-		"created_at":           n.CreatedAt,
+		"id":            n.ID,
+		"title":         n.Title,
+		"body":          n.Body,
+		"image_url":     n.ImageURL,
+		"icon_url":      n.IconURL,
+		"click_action":  n.ClickAction,
+		"data":          n.Data.Data(),
+		"priority":      string(n.Priority),
+		"status":        string(n.Status),
+		"sent_at":       n.SentAt,
+		"delivered_at":  n.DeliveredAt,
+		"failed_at":     n.FailedAt,
+		"failed_reason": n.FailedReason,
+		"campaign_id":   n.CampaignID,
+		"template_id":   n.TemplateID,
+		"created_at":    n.CreatedAt,
 	}
 }

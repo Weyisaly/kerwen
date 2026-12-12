@@ -1,10 +1,10 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/recommendations"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/recommendations"
+	"caravan/shared/pkg/utils"
 	"errors"
 	"net/http"
 	"strconv"
@@ -260,21 +260,21 @@ func RefreshRecommendations(c *gin.Context) {
 
 func recommendationToResponse(r recommendations.Recommendation) gin.H {
 	return gin.H{
-		"id":             r.ID,
-		"product_id":     r.ProductID,
-		"variant_id":     r.VariantID,
-		"type":           string(r.Type),
-		"source":         string(r.Source),
-		"score":          r.Score,
-		"rank":           r.Rank,
-		"reason":         r.Reason,
-		"reason_code":    r.ReasonCode,
-		"context":        r.Context.Data(),
-		"experiment_id":  r.ExperimentID,
-		"impressed_at":   r.ImpressedAt,
-		"clicked_at":     r.ClickedAt,
+		"id":               r.ID,
+		"product_id":       r.ProductID,
+		"variant_id":       r.VariantID,
+		"type":             string(r.Type),
+		"source":           string(r.Source),
+		"score":            r.Score,
+		"rank":             r.Rank,
+		"reason":           r.Reason,
+		"reason_code":      r.ReasonCode,
+		"context":          r.Context.Data(),
+		"experiment_id":    r.ExperimentID,
+		"impressed_at":     r.ImpressedAt,
+		"clicked_at":       r.ClickedAt,
 		"added_to_cart_at": r.AddedToCartAt,
-		"purchased_at":   r.PurchasedAt,
-		"created_at":     r.CreatedAt,
+		"purchased_at":     r.PurchasedAt,
+		"created_at":       r.CreatedAt,
 	}
 }

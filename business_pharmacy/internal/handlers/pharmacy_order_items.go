@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/orders"
-	"caravan/pkg/models/products"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/products"
+	"caravan/shared/pkg/utils"
 	"net/http"
 	"strings"
 	"time"
@@ -68,14 +68,14 @@ func PharmacyOrderItemCreate(c *gin.Context) {
 	}
 
 	type itemReq struct {
-		ProductID   uint    `json:"product_id" form:"product_id" binding:"required"`
-		VariantID   *uint   `json:"variant_id,omitempty" form:"variant_id"`
-		Quantity    float64 `json:"quantity" form:"quantity" binding:"required,gt=0"`
-		UnitPrice   float64 `json:"unit_price,omitempty" form:"unit_price"`
+		ProductID    uint    `json:"product_id" form:"product_id" binding:"required"`
+		VariantID    *uint   `json:"variant_id,omitempty" form:"variant_id"`
+		Quantity     float64 `json:"quantity" form:"quantity" binding:"required,gt=0"`
+		UnitPrice    float64 `json:"unit_price,omitempty" form:"unit_price"`
 		CurrencyCode string  `json:"currency_code,omitempty" form:"currency_code"`
-		Notes       string  `json:"notes,omitempty" form:"notes"`
-		IsWholesale bool    `json:"is_wholesale,omitempty" form:"is_wholesale"`
-		IsCredit    bool    `json:"is_credit,omitempty" form:"is_credit"`
+		Notes        string  `json:"notes,omitempty" form:"notes"`
+		IsWholesale  bool    `json:"is_wholesale,omitempty" form:"is_wholesale"`
+		IsCredit     bool    `json:"is_credit,omitempty" form:"is_credit"`
 	}
 	var req itemReq
 	if err := utils.BindAny(c, &req); err != nil {

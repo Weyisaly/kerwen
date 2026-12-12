@@ -1,12 +1,12 @@
 package handlers
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -77,18 +77,18 @@ func DeliveryAgentEarningsOverview(c *gin.Context) {
 		} `json:"period"`
 
 		// Delivery metrics
-		TotalDeliveries  int     `json:"total_deliveries"`
-		CompletedDeliveries int  `json:"completed_deliveries"`
-		FailedDeliveries int     `json:"failed_deliveries"`
+		TotalDeliveries     int `json:"total_deliveries"`
+		CompletedDeliveries int `json:"completed_deliveries"`
+		FailedDeliveries    int `json:"failed_deliveries"`
 
 		// Earnings metrics
-		TotalEarnings     float64 `json:"total_earnings"`
-		DeliveryFees      float64 `json:"delivery_fees"`
-		Tips              float64 `json:"tips"`
-		Bonuses           float64 `json:"bonuses"`
-		SurgeEarnings     float64 `json:"surge_earnings"`
-		Penalties         float64 `json:"penalties"`
-		NetEarnings       float64 `json:"net_earnings"`
+		TotalEarnings float64 `json:"total_earnings"`
+		DeliveryFees  float64 `json:"delivery_fees"`
+		Tips          float64 `json:"tips"`
+		Bonuses       float64 `json:"bonuses"`
+		SurgeEarnings float64 `json:"surge_earnings"`
+		Penalties     float64 `json:"penalties"`
+		NetEarnings   float64 `json:"net_earnings"`
 
 		// Payout metrics
 		AvailableBalance float64 `json:"available_balance"`
@@ -308,8 +308,8 @@ func DeliveryAgentPayoutRequest(c *gin.Context) {
 	agentID := middleware.GetUserID(c)
 
 	var req struct {
-		RequestedAmount float64 `json:"requested_amount" form:"requested_amount" binding:"required,gt=0"`
-		Method          string  `json:"method" form:"method" binding:"required"` // bank_transfer, card, wallet, cash
+		RequestedAmount float64                `json:"requested_amount" form:"requested_amount" binding:"required,gt=0"`
+		Method          string                 `json:"method" form:"method" binding:"required"` // bank_transfer, card, wallet, cash
 		AccountDetails  map[string]interface{} `json:"account_details,omitempty" form:"account_details"`
 	}
 	if err := utils.BindAny(c, &req); err != nil {
@@ -336,13 +336,13 @@ func DeliveryAgentPayoutRequest(c *gin.Context) {
 	netAmount := req.RequestedAmount - feeAmount
 
 	payout := delivery.DeliveryAgentPayout{
-		DeliveryAgentID:  agentID,
-		RequestedAmount:  req.RequestedAmount,
-		FeeAmount:        feeAmount,
-		NetAmount:        netAmount,
-		Method:           req.Method,
-		AccountDetails:   req.AccountDetails,
-		Status:           "pending",
+		DeliveryAgentID: agentID,
+		RequestedAmount: req.RequestedAmount,
+		FeeAmount:       feeAmount,
+		NetAmount:       netAmount,
+		Method:          req.Method,
+		AccountDetails:  req.AccountDetails,
+		Status:          "pending",
 	}
 
 	if err := database.DB.Create(&payout).Error; err != nil {
@@ -354,9 +354,9 @@ func DeliveryAgentPayoutRequest(c *gin.Context) {
 	database.DB.Model(&delivery.DeliveryAgentEarnings{}).
 		Where("delivery_agent_id = ? AND status = ?", agentID, "available").
 		Updates(map[string]interface{}{
-			"status":    "paid_out",
+			"status":      "paid_out",
 			"paid_out_at": time.Now().UTC(),
-			"payout_id": payout.ID,
+			"payout_id":   payout.ID,
 		})
 
 	_ = database.DB.Preload("DeliveryAgent").First(&payout, payout.ID)
