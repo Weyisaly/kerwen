@@ -1,0 +1,210 @@
+# Chaos Engineering Experiments for Caravan Customer App
+# Run with: chaosctl run chaos_experiments.yaml
+
+apiVersion: chaos-mesh.org/v1alpha1
+kind: Schedule
+metadata:
+  name: customer-app-chaos-schedule
+  namespace: chaos-mesh
+spec:
+  schedule: "0 */6 * * *"  # Every 6 hours
+  type: "pod-kill"
+  podKill:
+    selector:
+      namespaces:
+        - caravan-production
+      labelSelectors:
+        "app": "customer-api"
+    mode: "one"
+    gracePeriod: 10
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: customer-api-pod-kill
+  namespace: chaos-mesh
+spec:
+  action: pod-failure
+  mode: one
+  duration: "30s"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "customer-api"
+  scheduler:
+    cron: "@every 1h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: customer-api-network-latency
+  namespace: chaos-mesh
+spec:
+  action: delay
+  mode: one
+  delay:
+    latency: "500ms"
+    correlation: "25"
+    jitter: "100ms"
+  duration: "2m"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "customer-api"
+  scheduler:
+    cron: "@every 2h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: customer-api-network-partition
+  namespace: chaos-mesh
+spec:
+  action: partition
+  mode: one
+  duration: "1m"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "customer-api"
+  direction: both
+  scheduler:
+    cron: "@every 4h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: database-pod-kill
+  namespace: chaos-mesh
+spec:
+  action: pod-failure
+  mode: one
+  duration: "15s"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "postgresql"
+  scheduler:
+    cron: "@every 6h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: NetworkChaos
+metadata:
+  name: database-network-latency
+  namespace: chaos-mesh
+spec:
+  action: delay
+  mode: one
+  delay:
+    latency: "200ms"
+    correlation: "10"
+    jitter: "50ms"
+  duration: "3m"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "postgresql"
+  scheduler:
+    cron: "@every 3h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: PodChaos
+metadata:
+  name: redis-pod-kill
+  namespace: chaos-mesh
+spec:
+  action: pod-failure
+  mode: one
+  duration: "10s"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "redis"
+  scheduler:
+    cron: "@every 4h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: IOChaos
+metadata:
+  name: customer-api-io-latency
+  namespace: chaos-mesh
+spec:
+  action: latency
+  mode: one
+  delay:
+    latency: "100ms"
+    correlation: "20"
+  volumeMountPath: /var/lib/postgresql/data
+  duration: "2m"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "postgresql"
+  scheduler:
+    cron: "@every 6h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: customer-api-cpu-stress
+  namespace: chaos-mesh
+spec:
+  stressors:
+    cpu:
+      workers: 2
+      load: 80
+  duration: "2m"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "customer-api"
+  scheduler:
+    cron: "@every 4h"
+
+---
+apiVersion: chaos-mesh.org/v1alpha1
+kind: StressChaos
+metadata:
+  name: customer-api-memory-stress
+  namespace: chaos-mesh
+spec:
+  stressors:
+    memory:
+      workers: 1
+      size: "500MB"
+  duration: "2m"
+  selector:
+    namespaces:
+      - caravan-production
+    labelSelectors:
+      "app": "customer-api"
+  scheduler:
+    cron: "@every 6h"
+
+---
+# Experiment verification queries (run after each experiment)
+# These can be used in Grafana alerts or custom verification scripts
+
+# Prometheus queries for verification:
+# 1. API availability: sum(rate(http_requests_total{job="customer-api",status=~"2.."}[1m])) / sum(rate(http_requests_total{job="customer-api"}[1m])) > 0.99
+# 2. Latency p99: histogram_quantile(0.99, rate(http_request_duration_seconds_bucket{job="customer-api"}[1m])) < 1
+# 3. Error rate: sum(rate(http_requests_total{job="customer-api",status=~"5.."}[1m])) / sum(rate(http_requests_total{job="customer-api"}[1m])) < 0.01
+# 4. Database connections: pg_stat_database_numbackends{datname="caravan"} < 80
+# 5. Redis memory: redis_memory_used_bytes / redis_memory_max_bytes < 0.8
+# 6. Cache hit rate: redis_keyspace_hits_total / (redis_keyspace_hits_total + redis_keyspace_misses_total) > 0.9

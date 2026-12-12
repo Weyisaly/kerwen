@@ -1,0 +1,157 @@
+package handlers
+
+import (
+	"caravan/pkg/database"
+	"caravan/pkg/middleware"
+	"caravan/pkg/models/users"
+	"caravan/pkg/utils"
+	"net/http"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+// ---------------------------------------------------------------
+// Cafe API Keys Management
+// ---------------------------------------------------------------
+
+// CafeAPIKeyList returns the cafe's API keys.
+func CafeAPIKeyList(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var keys []users.APIKey
+	if err := database.DB.Where("business_id = ?", businessID).
+		Order("created_at DESC").Find(&keys).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	// Mask the keys for security
+	type maskedKey struct {
+		ID         uint   `json:"id"`
+		Name       string `json:"name"`
+		KeyPrefix  string `json:"key_prefix"`
+		IsActive   bool   `json:"is_active"`
+		CreatedAt  string `json:"created_at"`
+		LastUsedAt string `json:"last_used_at,omitempty"`
+	}
+	masked := make([]maskedKey, 0, len(keys))
+	for _, k := range keys {
+		masked = append(masked, maskedKey{
+			ID:         k.ID,
+			Name:       k.Name,
+			KeyPrefix:  k.KeyPrefix + "****",
+			IsActive:   k.IsActive,
+			CreatedAt:  k.CreatedAt.UTC().Format("2006-01-02T15:04:05Z"),
+			LastUsedAt: k.LastUsedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		})
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": masked})
+}
+
+// CafeAPIKeyCreate creates a new API key for the cafe.
+func CafeAPIKeyCreate(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	type createReq struct {
+		Name      string `json:"name" form:"name" binding:"required"`
+		ExpiresAt *int64 `json:"expires_at,omitempty" form:"expires_at"` // Unix timestamp
+	}
+	var req createReq
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	rawKey, prefix, hash, err := users.GenerateRawAPIKey()
+	if err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	key := users.APIKey{
+		BusinessID: businessID,
+		Name:       req.Name,
+		KeyPrefix:  prefix,
+		KeyHash:    hash,
+		IsActive:   true,
+	}
+	if req.ExpiresAt != nil && *req.ExpiresAt > 0 {
+		t := time.Unix(*req.ExpiresAt, 0)
+		key.ExpiresAt = &t
+	}
+
+	if err := database.DB.Create(&key).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{
+		"message":     "api key created",
+		"key":         rawKey, // Only returned once!
+		"id":          key.ID,
+		"name":        key.Name,
+		"expires_at":  key.ExpiresAt,
+	})
+}
+
+// CafeAPIKeyRevoke revokes an API key.
+func CafeAPIKeyRevoke(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var key users.APIKey
+	if err := database.DB.Where("business_id = ?", businessID).
+		First(&key, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "api key not found"})
+		return
+	}
+
+	now := time.Now().UTC()
+	key.IsActive = false
+	key.RevokedAt = &now
+	if err := database.DB.Save(&key).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "api key revoked"})
+}
+
+// CafeAPIKeyRotate rotates (regenerates) an API key.
+func CafeAPIKeyRotate(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var key users.APIKey
+	if err := database.DB.Where("business_id = ?", businessID).
+		First(&key, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "api key not found"})
+		return
+	}
+
+	if !key.IsActive {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "cannot rotate inactive key"})
+		return
+	}
+
+	rawKey, prefix, hash, err := users.GenerateRawAPIKey()
+	if err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	key.KeyPrefix = prefix
+	key.KeyHash = hash
+	key.RevokedAt = nil
+	key.IsActive = true
+
+	if err := database.DB.Save(&key).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{
+		"message": "api key rotated",
+		"key":     rawKey, // Only returned once!
+	})
+}

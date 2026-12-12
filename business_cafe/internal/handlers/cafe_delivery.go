@@ -1,0 +1,415 @@
+package handlers
+
+import (
+	"caravan/pkg/database"
+	"caravan/pkg/middleware"
+	"caravan/pkg/models/delivery"
+	"caravan/pkg/models/users"
+	"caravan/pkg/models/vendors"
+	"caravan/pkg/utils"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+)
+
+// ---------------------------------------------------------------
+// Cafe Delivery Management
+// ---------------------------------------------------------------
+
+// CafeDeliveryOrigin sets/gets the cafe's delivery origin point.
+func CafeDeliveryOrigin(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var biz users.BusinessAccount
+	if err := database.DB.First(&biz, businessID).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "business account not found"})
+		return
+	}
+
+	if c.Request.Method == "GET" {
+		c.JSON(http.StatusOK, gin.H{
+			"latitude":  biz.Latitude,
+			"longitude": biz.Longitude,
+			"address":   biz.Address,
+		})
+		return
+	}
+
+	var req vendors.VendorDeliveryOriginRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	biz.Latitude = req.Latitude
+	biz.Longitude = req.Longitude
+	if req.Address != "" {
+		biz.Address = req.Address
+	}
+
+	if err := database.DB.Save(&biz).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "delivery origin updated", "latitude": biz.Latitude, "longitude": biz.Longitude})
+}
+
+// CafeDeliveryZoneList returns the cafe's delivery zones (platform zones).
+func CafeDeliveryZoneList(c *gin.Context) {
+	q := database.DB.Model(&delivery.DeliveryZone{}).Where("is_active = ?", true)
+
+	search := strings.TrimSpace(c.Query("search"))
+	if search != "" {
+		like := "%" + search + "%"
+		q = q.Where("zone_name ILIKE ?", like)
+	}
+
+	utils.RespondPaginated[delivery.DeliveryZone](c, q, "zone_name", "is_active", "created_at")
+}
+
+// CafeDeliveryZoneGet returns a single delivery zone.
+func CafeDeliveryZoneGet(c *gin.Context) {
+	var zone delivery.DeliveryZone
+	if err := database.DB.First(&zone, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery zone not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": zone})
+}
+
+// CafeDeliveryRateList returns the cafe's delivery rates.
+func CafeDeliveryRateList(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	q := database.DB.Model(&delivery.DeliveryRate{}).Where("business_id = ?", businessID)
+
+	if raw := strings.TrimSpace(c.Query("is_active")); raw != "" {
+		q = q.Where("is_active = ?", raw == "true" || raw == "1")
+	}
+	if raw := strings.TrimSpace(c.Query("origin_zone_id")); raw != "" {
+		q = q.Where("origin_zone_id = ?", raw)
+	}
+
+	utils.RespondPaginated[delivery.DeliveryRate](c, q, "base_price", "is_active", "created_at")
+}
+
+// CafeDeliveryRateCreate creates a new delivery rate.
+func CafeDeliveryRateCreate(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var req vendors.VendorDeliveryRateCreateRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	rate := delivery.DeliveryRate{
+		BusinessID:    &businessID,
+		OriginZoneID:  &req.ZoneID,
+		BasePrice:     req.BaseFee,
+		DayBasePrice:  req.BaseFee,
+		PricePerKg:    req.PerKgFee,
+		DoorstepFee:   req.MinFee,
+		IsActive:      true,
+		OriginType:    "ZONE",
+		OriginID:      0,
+		IsWithinLocation: false,
+		IsBidirectional: true,
+		Priority:      0,
+		Tier:          delivery.TierStandard,
+		CurrencyCode:  "TMT",
+	}
+	if req.IsActive != nil {
+		rate.IsActive = *req.IsActive
+	}
+
+	if err := database.DB.Create(&rate).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusCreated, gin.H{"message": "delivery rate created", "data": rate})
+}
+
+// CafeDeliveryRateGet returns a single delivery rate.
+func CafeDeliveryRateGet(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var rate delivery.DeliveryRate
+	if err := database.DB.Where("business_id = ?", businessID).
+		First(&rate, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery rate not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": rate})
+}
+
+// CafeDeliveryRateUpdate updates a delivery rate.
+func CafeDeliveryRateUpdate(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var rate delivery.DeliveryRate
+	if err := database.DB.Where("business_id = ?", businessID).
+		First(&rate, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery rate not found"})
+		return
+	}
+
+	var req vendors.VendorDeliveryRateUpdateRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	updates := map[string]any{}
+	if req.BaseFee != nil {
+		updates["base_price"] = *req.BaseFee
+		updates["day_base_price"] = *req.BaseFee
+	}
+	if req.PerKmFee != nil {
+		// DeliveryRate doesn't have per_km_price field
+	}
+	if req.PerKgFee != nil {
+		updates["price_per_kg"] = *req.PerKgFee
+	}
+	if req.MinFee != nil {
+		updates["doorstep_fee"] = *req.MinFee
+	}
+	if req.MaxFee != nil {
+		// DeliveryRate doesn't have max_price field
+	}
+	if req.FreeFrom != nil {
+		// DeliveryRate doesn't have free_from field
+	}
+	if req.IsActive != nil {
+		updates["is_active"] = *req.IsActive
+	}
+
+	if len(updates) > 0 {
+		if err := database.DB.Model(&rate).Updates(updates).Error; err != nil {
+			utils.InternalError(c, err)
+			return
+		}
+	}
+
+	_ = database.DB.First(&rate, rate.ID)
+	c.JSON(http.StatusOK, gin.H{"message": "delivery rate updated", "data": rate})
+}
+
+// CafeDeliveryRateDelete removes a delivery rate.
+func CafeDeliveryRateDelete(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var rate delivery.DeliveryRate
+	if err := database.DB.Where("business_id = ?", businessID).
+		First(&rate, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery rate not found"})
+		return
+	}
+
+	if err := database.DB.Delete(&rate).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "delivery rate deleted"})
+}
+
+// CafeDeliveryPriceCalculate calculates delivery price for given coordinates.
+func CafeDeliveryPriceCalculate(c *gin.Context) {
+	_ = middleware.GetBusinessID(c)
+
+	var req vendors.VendorDeliveryPriceCalculateRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// In production, this would use the delivery rate engine
+	// For now, return a basic calculation
+	response := vendors.VendorDeliveryPriceCalculateResponse{
+		EstimatedFee: 0,
+		CurrencyCode: "TMT",
+		DistanceKm:   0,
+		Breakdown:    map[string]float64{},
+	}
+
+	// TODO: Implement actual delivery price calculation using zone/rates
+	// This would query the delivery zone, find matching rate, and calculate
+
+	c.JSON(http.StatusOK, gin.H{"data": response})
+}
+
+// CafeDeliveryCallList returns the cafe's delivery calls.
+func CafeDeliveryCallList(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	q := database.DB.Model(&delivery.DeliveryCall{}).Where("business_id = ?", businessID)
+
+	status := strings.TrimSpace(c.Query("status"))
+	if status != "" {
+		q = q.Where("status = ?", status)
+	}
+
+	q = q.Preload("Order").Preload("Driver").Order("created_at DESC")
+
+	utils.RespondPaginated[delivery.DeliveryCall](c, q, "status", "created_at")
+}
+
+// CafeDeliveryCallCreate creates a new delivery call.
+func CafeDeliveryCallCreate(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var req vendors.VendorDeliveryCallCreateRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	call := delivery.DeliveryCall{
+		BusinessID:     &businessID,
+		OrderID:        &req.OrderID,
+		PickupLatitude: req.PickupLatitude,
+		PickupLongitude: req.PickupLongitude,
+		Address:        req.PickupAddress,
+		DestLatitude:   req.DeliveryLatitude,
+		DestLongitude:  req.DeliveryLongitude,
+		DestAddress:    req.DeliveryAddress,
+		WeightKg:       req.PackageWeight,
+		DeliveryFee:    req.PackageValue, // Using PackageValue as delivery fee for now
+		CurrencyCode:   "TMT",
+		Status:         delivery.DeliveryCallStatusAvailable,
+		Description:    req.Notes,
+	}
+
+	if err := database.DB.Create(&call).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	_ = database.DB.Preload("Order").Preload("Driver").First(&call, call.ID)
+	c.JSON(http.StatusCreated, gin.H{"message": "delivery call created", "data": call})
+}
+
+// CafeDeliveryCallGet returns a single delivery call.
+func CafeDeliveryCallGet(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var call delivery.DeliveryCall
+	if err := database.DB.
+		Preload("Order").
+		Preload("Driver").
+		Where("business_id = ?", businessID).
+		First(&call, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery call not found"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": call})
+}
+
+// CafeDeliveryCallUpdateStatus updates a delivery call's status.
+func CafeDeliveryCallUpdateStatus(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var req vendors.VendorDeliveryCallStatusUpdateRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	var call delivery.DeliveryCall
+	if err := database.DB.Where("business_id = ?", businessID).
+		First(&call, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery call not found"})
+		return
+	}
+
+	call.Status = req.Status
+	if req.TrackingCode != "" {
+		call.ProofPhoto = req.TrackingCode
+	}
+	if req.Notes != "" {
+		call.Description = req.Notes
+	}
+
+	if err := database.DB.Save(&call).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"message": "delivery call status updated", "data": call})
+}
+
+// CafeLogisticsBusinessRateList returns available logistics businesses with their rates.
+func CafeLogisticsBusinessRateList(c *gin.Context) {
+	var logistics []users.BusinessAccount
+	database.DB.Where("is_logistics = ? AND logistics_available = ? AND is_active_status = ?", true, true, true).
+		Find(&logistics)
+
+	rates := make([]vendors.VendorLogisticsBusinessRate, 0, len(logistics))
+	for _, l := range logistics {
+		// Get the logistics business's delivery rates
+		var ratesList []delivery.DeliveryRate
+		database.DB.Where("business_id = ? AND is_active = ?", l.ID, true).Find(&ratesList)
+
+		for _, r := range ratesList {
+			rates = append(rates, vendors.VendorLogisticsBusinessRate{
+				BusinessID:   l.ID,
+				BusinessName: l.Name,
+				BaseFee:      r.BasePrice,
+				PerKmFee:     0, // Not available in model
+				PerKgFee:     r.PricePerKg,
+				MinFee:       r.DoorstepFee,
+				MaxFee:       0, // Not available in model
+				FreeFrom:     0, // Not available in model
+				IsActive:     r.IsActive,
+			})
+		}
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": rates})
+}
+
+// CafeLogisticsDeliveryCallCreate creates a delivery call using a logistics business.
+func CafeLogisticsDeliveryCallCreate(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+
+	var req vendors.VendorLogisticsDeliveryCallCreateRequest
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
+
+	// Verify logistics business exists and is active
+	var logistics users.BusinessAccount
+	if err := database.DB.Where("id = ? AND is_logistics = ? AND logistics_available = ?", req.LogisticsBusinessID, true, true).
+		First(&logistics).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "logistics business not found or not available"})
+		return
+	}
+
+	call := delivery.DeliveryCall{
+		BusinessID:     &businessID,
+		OrderID:        &req.OrderID,
+		PickupLatitude: req.PickupLatitude,
+		PickupLongitude: req.PickupLongitude,
+		Address:        req.PickupAddress,
+		DestLatitude:   req.DeliveryLatitude,
+		DestLongitude:  req.DeliveryLongitude,
+		DestAddress:    req.DeliveryAddress,
+		WeightKg:       req.PackageWeight,
+		DeliveryFee:    req.PackageValue,
+		CurrencyCode:   "TMT",
+		Status:         delivery.DeliveryCallStatusAvailable,
+		Description:    req.Notes,
+	}
+
+	if err := database.DB.Create(&call).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+
+	_ = database.DB.Preload("Order").Preload("Driver").First(&call, call.ID)
+	c.JSON(http.StatusCreated, gin.H{"message": "logistics delivery call created", "data": call})
+}

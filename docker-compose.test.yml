@@ -1,0 +1,17 @@
+services:
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: caravan-postgres-test
+    ports:
+      - "127.0.0.1:55432:5432"
+    environment:
+      POSTGRES_DB: caravan_test
+      POSTGRES_USER: caravan_test
+      POSTGRES_PASSWORD: caravan_test
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U caravan_test -d caravan_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

@@ -1,0 +1,6664 @@
+openapi: 3.0.3
+info:
+  title: Caravan Customer API
+  description: |
+    # Caravan Customer Marketplace API
+    
+    Consumer-facing API for the Caravan e-commerce marketplace platform.
+    Provides endpoints for browsing businesses/products, managing cart, checkout, orders, payments, loyalty, and delivery tracking.
+    
+    ## Authentication
+    - **OTP-based authentication** via phone number
+    - **JWT tokens** (access + refresh) for authenticated endpoints
+    - **Role-based access control** (customer role required)
+    
+    ## Rate Limits
+    - Auth endpoints: 5 req/min per IP
+    - API endpoints: 100 req/min per user
+    - Search endpoints: 30 req/min per user
+    
+    ## Versioning
+    - URL versioning: `/api/v1/...`
+    - Header versioning: `Accept-Version: v1`
+    
+    ## Webhooks
+    - Real-time events via WebSocket: `/api/v1/ws/tracking`
+    - Event subscriptions for orders, deliveries, payments
+    
+    ## Pagination
+    - Cursor-based pagination for lists
+    - Default limit: 20, Max: 100
+    - Response includes `meta` with pagination info
+    
+    ## Errors
+    Standard error format:
+    ```json
+    {
+      "error": {
+        "code": "error_code",
+        "message": "Human readable message",
+        "details": {}
+      }
+    }
+    ```
+    
+    Common error codes:
+    - `VALIDATION_ERROR` - Request validation failed
+    - `NOT_FOUND` - Resource not found
+    - `UNAUTHORIZED` - Invalid or missing authentication
+    - `FORBIDDEN` - Insufficient permissions
+    - `CONFLICT` - Resource conflict (e.g., quote expired, stock issue)
+    - `UNPROCESSABLE_ENTITY` - Business logic validation failed
+    - `RATE_LIMITED` - Rate limit exceeded
+    - `INTERNAL_ERROR` - Server error
+  
+  version: 1.0.0
+  contact:
+    name: Caravan API Support
+    email: customer-api@caravan.tm
+    url: https://docs.caravan.tm/customer-api
+  license:
+    name: Proprietary
+    url: https://caravan.tm/license
+
+servers:
+  - url: https://api.customer.caravan.tm/api/v1
+    description: Production server
+  - url: https://staging-api.customer.caravan.tm/api/v1
+    description: Staging server
+  - url: http://localhost:8084/api/v1
+    description: Local development server
+
+security:
+  - BearerAuth: []
+  - OTPAuth: []
+
+tags:
+  - name: Authentication
+    description: OTP-based authentication and session management
+  - name: Catalog
+    description: Browse businesses, products, search, and recommendations
+  - name: Cart
+    description: Shopping cart management
+  - name: Checkout
+    description: Multi-business checkout with quotes and confirmations
+  - name: Orders
+    description: Order history, details, tracking, and management
+  - name: Addresses
+    description: Saved delivery addresses management
+  - name: Wallet
+    description: Customer wallet, balance, transactions, top-up
+  - name: Loyalty
+    description: Loyalty program, points, tiers, referrals
+  - name: Promotions
+    description: Promo codes, discounts, coupons
+  - name: Payment Methods
+    description: Saved payment methods, payment intents, gateways
+  - name: Tracking
+    description: Real-time delivery tracking and proof of delivery
+  - name: Subscription Orders
+    description: Recurring subscription orders management
+  - name: Group Orders
+    description: Collective/group orders for office, friends, events
+  - name: Gift Cards
+    description: Purchase, redeem, and manage gift cards
+  - name: Scheduled Delivery
+    description: Time-slot based delivery scheduling
+  - name: Analytics
+    description: Customer analytics, events, funnel, segmentation
+  - name: Experiments
+    description: A/B testing experiments and variant assignment
+  - name: WebSocket
+    description: Real-time WebSocket connections for tracking
+  - name: Admin
+    description: Administrative endpoints (require admin role)
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token obtained from OTP verification
+    OTPAuth:
+      type: apiKey
+      in: header
+      name: X-OTP-Token
+      description: OTP token for passwordless authentication
+
+  schemas:
+    # ============================================
+    # COMMON RESPONSES
+    # ============================================
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "Request validation failed"
+            details:
+              type: object
+              example: {"field": "phone", "issue": "invalid format"}
+
+    SuccessResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        data:
+          type: object
+
+    PaginatedResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+        meta:
+          type: object
+          properties:
+            page:
+              type: integer
+              example: 1
+            limit:
+              type: integer
+              example: 20
+            total:
+              type: integer
+              example: 150
+            total_pages:
+              type: integer
+              example: 8
+
+    # ============================================
+    # AUTHENTICATION
+    # ============================================
+    OTPSendRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          pattern: '^\+?[1-9]\d{1,14}$'
+          example: "+99365123456"
+        phone_number:
+          type: string
+          description: "Alternative field name for phone"
+          example: "+99365123456"
+
+    OTPSendResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "otp sent"
+        expires_in:
+          type: integer
+          example: 300
+        otp:
+          type: string
+          description: "Only in debug mode"
+          example: "123456"
+
+    OTPVerifyRequest:
+      type: object
+      required: [phone, code]
+      properties:
+        phone:
+          type: string
+          example: "+99365123456"
+        phone_number:
+          type: string
+          description: "Alternative field name for phone"
+        code:
+          type: string
+          pattern: '^\d{6}$'
+          example: "123456"
+        otp:
+          type: string
+          description: "Alternative field name for code"
+        first_name:
+          type: string
+          example: "John"
+        last_name:
+          type: string
+          example: "Doe"
+        language:
+          type: string
+          enum: [tk, ru, en]
+          example: "tk"
+        referral_code:
+          type: string
+          example: "ABC123XY"
+
+    OTPVerifyResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        refresh_token:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+        expires_in:
+          type: integer
+          example: 900
+        customer:
+          $ref: '#/components/schemas/CustomerProfile'
+        is_new_user:
+          type: boolean
+          example: true
+
+    CustomerProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 123
+        code:
+          type: string
+          example: "abc123def456"
+        phone:
+          type: string
+          example: "+99365123456"
+        email:
+          type: string
+          example: "john@example.com"
+        first_name:
+          type: string
+          example: "John"
+        last_name:
+          type: string
+          example: "Doe"
+        avatar:
+          type: string
+          example: "https://cdn.caravan.tm/avatars/abc123.jpg"
+        birth_date:
+          type: string
+          format: date
+          example: "1990-01-15"
+        gender:
+          type: string
+          enum: [MALE, FEMALE]
+          example: "MALE"
+        is_active:
+          type: boolean
+          example: true
+        is_verified:
+          type: boolean
+          example: true
+        language:
+          type: string
+          enum: [tk, ru, en]
+          example: "tk"
+        referral_code:
+          type: string
+          example: "ABC123XY"
+        addresses:
+          type: array
+          items:
+            $ref: '#/components/schemas/AddressResponse'
+
+    CustomerUpdateRequest:
+      type: object
+      properties:
+        first_name:
+          type: string
+          example: "John"
+        last_name:
+          type: string
+          example: "Doe"
+        email:
+          type: string
+          format: email
+          example: "john@example.com"
+        avatar:
+          type: string
+          format: uri
+          example: "https://cdn.caravan.tm/avatars/new.jpg"
+        birth_date:
+          type: string
+          format: date
+          example: "1990-01-15"
+        gender:
+          type: string
+          enum: [MALE, FEMALE]
+        push_token:
+          type: string
+          example: "firebase_token_123"
+        language:
+          type: string
+          enum: [tk, ru, en]
+          example: "ru"
+        city_id:
+          type: integer
+          example: 1
+
+    # ============================================
+    # CATALOG
+    # ============================================
+    BusinessListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 456
+        name:
+          type: string
+          example: "Coffee Shop Deluxe"
+        code:
+          type: string
+          example: "biz_abc123"
+        logo:
+          type: string
+          format: uri
+          example: "https://cdn.caravan.tm/businesses/456/logo.jpg"
+        banner:
+          type: string
+          format: uri
+          example: "https://cdn.caravan.tm/businesses/456/banner.jpg"
+        description:
+          type: string
+          example: "Best coffee in town since 2020"
+        rating:
+          type: number
+          format: float
+          example: 4.5
+        review_count:
+          type: integer
+          example: 128
+        status:
+          type: string
+          example: "ACTIVE"
+        is_verified:
+          type: boolean
+          example: true
+        delivery:
+          type: boolean
+          example: true
+        b2b:
+          type: boolean
+          example: false
+        address:
+          type: string
+          example: "Magtymguly Ave 45, Ashgabat"
+        business_category_name:
+          type: string
+          example: "Cafe"
+        categories:
+          type: array
+          items:
+            type: string
+          example: ["Cafe", "Restaurant", "Desserts"]
+        latitude:
+          type: number
+          format: float
+          example: 37.9601
+        longitude:
+          type: number
+          format: float
+          example: 58.3261
+        primary_phone:
+          type: string
+          example: "+99312345678"
+        is_open:
+          type: boolean
+          example: true
+        distance_km:
+          type: number
+          format: float
+          example: 2.3
+
+    BusinessDetail:
+      allOf:
+        - $ref: '#/components/schemas/BusinessListItem'
+        - type: object
+          properties:
+            categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/CategoryListItem'
+
+    CategoryListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 789
+        code:
+          type: string
+          example: "cat_coffee"
+        name:
+          type: string
+          example: "Coffee"
+        slug:
+          type: string
+          example: "coffee"
+        description:
+          type: string
+          example: "Fresh coffee and espresso drinks"
+        image:
+          type: string
+          format: uri
+          example: "https://cdn.caravan.tm/categories/789.jpg"
+        parent_id:
+          type: integer
+          nullable: true
+          example: 100
+        sort_order:
+          type: integer
+          example: 1
+        is_active:
+          type: boolean
+          example: true
+        product_count:
+          type: integer
+          example: 45
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryListItem'
+
+    ProductListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1001
+        code:
+          type: string
+          example: "prod_abc123"
+        sku:
+          type: string
+          example: "SKU-COFFEE-001"
+        barcode:
+          type: string
+          example: "1234567890123"
+        name:
+          type: string
+          example: "Cappuccino Large"
+        slug:
+          type: string
+          example: "cappuccino-large"
+        short_description:
+          type: string
+          example: "Rich espresso with steamed milk foam"
+        main_image:
+          type: string
+          format: uri
+          example: "https://cdn.caravan.tm/products/1001/main.jpg"
+        images:
+          type: array
+          items:
+            type: string
+          example: ["https://cdn.caravan.tm/products/1001/1.jpg"]
+        video_url:
+          type: string
+          format: uri
+        unit:
+          type: string
+          example: "pcs"
+        base_price:
+          type: number
+          format: float
+          example: 15.50
+        discount_price:
+          type: number
+          format: float
+          nullable: true
+          example: 12.99
+        effective_price:
+          type: number
+          format: float
+          example: 12.99
+        currency_code:
+          type: string
+          example: "TMT"
+        vat_percent:
+          type: number
+          format: float
+          example: 15.0
+        is_b2b:
+          type: boolean
+          example: false
+        is_featured:
+          type: boolean
+          example: true
+        is_available:
+          type: boolean
+          example: true
+        stock_quantity:
+          type: number
+          format: float
+          example: 50
+        min_stock_alert:
+          type: number
+          format: float
+          example: 5
+        allow_out_of_stock_purchase:
+          type: boolean
+          example: false
+        rating:
+          type: number
+          format: float
+          example: 4.7
+        review_count:
+          type: integer
+          example: 89
+        sale_count:
+          type: integer
+          example: 1250
+        view_count:
+          type: integer
+          example: 5420
+        category_id:
+          type: integer
+          example: 789
+        category_name:
+          type: string
+          example: "Coffee"
+        brand_id:
+          type: integer
+          nullable: true
+          example: 50
+        brand_name:
+          type: string
+          nullable: true
+          example: "CoffeeShop Deluxe"
+        preparation_time_min:
+          type: integer
+          example: 5
+        requires_prescription:
+          type: boolean
+          example: false
+        has_variants:
+          type: boolean
+          example: true
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductVariantListItem'
+        is_discount_active:
+          type: boolean
+          example: true
+        discount_ends_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    ProductVariantListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1001
+        code:
+          type: string
+          example: "SKU-COFFEE-001-LARGE"
+        name:
+          type: string
+          example: "Large"
+        sku:
+          type: string
+          example: "SKU-COFFEE-001-LARGE"
+        barcode:
+          type: string
+          example: "1234567890124"
+        base_price:
+          type: number
+          format: float
+          example: 18.00
+        discount_price:
+          type: number
+          format: float
+          nullable: true
+          example: 15.99
+        effective_price:
+          type: number
+          format: float
+          example: 15.99
+        stock_quantity:
+          type: number
+          format: float
+          example: 25
+        is_available:
+          type: boolean
+          example: true
+        attributes:
+          type: object
+          additionalProperties: true
+          example: {"size": "Large", "milk": "Oat"}
+
+    ProductDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProductListItem'
+        - type: object
+          properties:
+            description:
+              type: string
+              example: "Our signature cappuccino made with freshly roasted beans and perfectly steamed milk..."
+            attributes:
+              type: object
+              additionalProperties: true
+              example: {"roast": "Medium", "origin": "Colombia", "caffeine": "High"}
+            all_variants:
+              type: array
+              items:
+                $ref: '#/components/schemas/ProductVariantListItem'
+            additional_categories:
+              type: array
+              items:
+                $ref: '#/components/schemas/CategoryListItem'
+            business:
+              $ref: '#/components/schemas/BusinessListItem'
+
+    SearchSuggestionsResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: string
+          example: ["cappuccino", "coffee beans", "cafe latte"]
+
+    # ============================================
+    # CART
+    # ============================================
+    CartResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 100
+        customer_id:
+          type: integer
+          example: 123
+        promo_code:
+          type: string
+          nullable: true
+          example: "WELCOME10"
+        promo_discount:
+          type: number
+          format: float
+          example: 5.00
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItemResponse'
+        created_at:
+          type: string
+          format: date-time
+          example: "2026-01-10T10:30:00Z"
+        updated_at:
+          type: string
+          format: date-time
+          example: "2026-01-10T15:45:00Z"
+
+    CartItemResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1001
+        product_id:
+          type: integer
+          example: 1001
+        variant_id:
+          type: integer
+          nullable: true
+          example: 1001
+        quantity:
+          type: number
+          format: float
+          example: 2
+        is_wholesale:
+          type: boolean
+          example: false
+        is_credit:
+          type: boolean
+          example: false
+        unit_price_snapshot:
+          type: number
+          format: float
+          example: 15.50
+        currency_code_snapshot:
+          type: string
+          example: "TMT"
+        notes:
+          type: string
+          example: "Extra hot please"
+        product:
+          $ref: '#/components/schemas/ProductListItem'
+        variant:
+          $ref: '#/components/schemas/ProductVariantListItem'
+        business:
+          $ref: '#/components/schemas/BusinessListItem'
+        effective_price:
+          type: number
+          format: float
+          example: 15.50
+        price_changed:
+          type: boolean
+          example: false
+        is_sellable:
+          type: boolean
+          example: true
+        stock_available:
+          type: number
+          format: float
+          example: 50
+
+    AddToCartRequest:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id:
+          type: integer
+          example: 1001
+        variant_id:
+          type: integer
+          nullable: true
+          example: 1001
+        quantity:
+          type: number
+          format: float
+          minimum: 0.01
+          example: 2
+        is_wholesale:
+          type: boolean
+          example: false
+        is_credit:
+          type: boolean
+          example: false
+        notes:
+          type: string
+          example: "Extra hot please"
+
+    UpdateCartItemRequest:
+      type: object
+      properties:
+        quantity:
+          type: number
+          format: float
+          minimum: 0.01
+          example: 3
+        is_wholesale:
+          type: boolean
+          example: true
+        is_credit:
+          type: boolean
+          example: false
+        notes:
+          type: string
+          example: "Less sugar please"
+
+    CartValidationResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+          example: true
+        item_results:
+          type: array
+          items:
+            type: object
+            properties:
+              cart_item_id:
+                type: integer
+              product_id:
+                type: integer
+              variant_id:
+                type: integer
+                nullable: true
+              valid:
+                type: boolean
+              error:
+                type: string
+                nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+          example: ["Price changed for Cappuccino Large"]
+        errors:
+          type: array
+          items:
+            type: string
+        business_ids:
+          type: array
+          items:
+            type: integer
+
+    # ============================================
+    # ADDRESSES
+    # ============================================
+    AddressResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 2001
+        code:
+          type: string
+          example: "addr_abc123"
+        title:
+          type: string
+          example: "Home"
+        address_type:
+          type: string
+          enum: [HOME, WORK, OTHER]
+          example: "HOME"
+        recipient_name:
+          type: string
+          example: "John Doe"
+        recipient_phone:
+          type: string
+          example: "+99365123456"
+        country_id:
+          type: integer
+          nullable: true
+          example: 1
+        country:
+          type: object
+        state_id:
+          type: integer
+          nullable: true
+        state:
+          type: object
+        city_id:
+          type: integer
+          nullable: true
+        city:
+          type: object
+        district_id:
+          type: integer
+          nullable: true
+        district:
+          type: object
+        street_id:
+          type: integer
+          nullable: true
+        street:
+          type: object
+        village_id:
+          type: integer
+          nullable: true
+        village:
+          type: object
+        address_line:
+          type: string
+          example: "Magtymguly Ave 45, apt 12"
+        building:
+          type: string
+          example: "45"
+        apartment:
+          type: string
+          example: "12"
+        floor:
+          type: string
+          example: "3"
+        entrance:
+          type: string
+          example: "2"
+        door_phone:
+          type: string
+          example: "123"
+        latitude:
+          type: number
+          format: float
+          example: 37.9601
+        longitude:
+          type: number
+          format: float
+          example: 58.3261
+        is_default:
+          type: boolean
+          example: true
+        is_active:
+          type: boolean
+          example: true
+        formatted_address:
+          type: string
+          example: "Magtymguly Ave 45, б. 45, п. 2, г. 3, кв. 12, Ashgabat"
+
+    CreateAddressRequest:
+      type: object
+      required: [title, address_line, latitude, longitude]
+      properties:
+        title:
+          type: string
+          example: "Office"
+        address_type:
+          type: string
+          enum: [HOME, WORK, OTHER]
+          example: "WORK"
+        recipient_name:
+          type: string
+          example: "John Doe"
+        recipient_phone:
+          type: string
+          example: "+99365123456"
+        country_id:
+          type: integer
+        state_id:
+          type: integer
+        city_id:
+          type: integer
+        district_id:
+          type: integer
+        street_id:
+          type: integer
+        village_id:
+          type: integer
+        address_line:
+          type: string
+          example: "Garanguly Ave 100, apt 5"
+        building:
+          type: string
+        apartment:
+          type: string
+        floor:
+          type: string
+        entrance:
+          type: string
+        door_phone:
+          type: string
+        latitude:
+          type: number
+          format: float
+          example: 37.9500
+        longitude:
+          type: number
+          format: float
+          example: 58.3300
+        is_default:
+          type: boolean
+          example: false
+
+    UpdateAddressRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        address_type:
+          type: string
+          enum: [HOME, WORK, OTHER]
+        recipient_name:
+          type: string
+        recipient_phone:
+          type: string
+        country_id:
+          type: integer
+        state_id:
+          type: integer
+        city_id:
+          type: integer
+        district_id:
+          type: integer
+        street_id:
+          type: integer
+        village_id:
+          type: integer
+        address_line:
+          type: string
+        building:
+          type: string
+        apartment:
+          type: string
+        floor:
+          type: string
+        entrance:
+          type: string
+        door_phone:
+          type: string
+        latitude:
+          type: number
+          format: float
+        longitude:
+          type: number
+          format: float
+        is_default:
+          type: boolean
+        is_active:
+          type: boolean
+
+    # ============================================
+    # CHECKOUT
+    # ============================================
+    CheckoutQuoteRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id:
+                type: integer
+                example: 1001
+              variant_id:
+                type: integer
+                nullable: true
+                example: 1001
+              quantity:
+                type: number
+                format: float
+                minimum: 0.01
+                example: 2
+              is_wholesale:
+                type: boolean
+                example: false
+              is_credit:
+                type: boolean
+                example: false
+
+    CheckoutQuoteResponse:
+      type: object
+      properties:
+        quote:
+          type: object
+          properties:
+            quote_id:
+              type: string
+              example: "qt_abc123def456"
+            quote_token:
+              type: string
+              example: "base64encoded.token.signature"
+            customer_id:
+              type: integer
+              example: 123
+            cart_hash:
+              type: string
+              example: "sha256hash..."
+            expires_at:
+              type: string
+              format: date-time
+              example: "2026-01-10T15:30:00Z"
+            stale:
+              type: boolean
+              example: false
+            orders:
+              type: array
+              items:
+                type: object
+                properties:
+                  business_id:
+                    type: integer
+                    example: 456
+                  currency_code:
+                    type: string
+                    example: "TMT"
+                  exchange_rate:
+                    type: number
+                    format: float
+                    example: 1.0
+                  rate_as_of:
+                    type: string
+                    format: date-time
+                  stale:
+                    type: boolean
+                    example: false
+                  subtotal_amount:
+                    type: number
+                    format: float
+                    example: 45.50
+                  total_amount:
+                    type: number
+                    format: float
+                    example: 45.50
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        product_id:
+                          type: integer
+                        variant_id:
+                          type: integer
+                          nullable: true
+                        product_name:
+                          type: string
+                        product_sku:
+                          type: string
+                        variant_name:
+                          type: string
+                        unit:
+                          type: string
+                        quantity:
+                          type: number
+                          format: float
+                        original_unit_price:
+                          type: number
+                          format: float
+                        original_currency:
+                          type: string
+                        unit_price:
+                          type: number
+                          format: float
+                        total_price:
+                          type: number
+                          format: float
+                        currency_code:
+                          type: string
+                        exchange_rate:
+                          type: number
+                          format: float
+                        rate_as_of:
+                          type: string
+                          format: date-time
+                        stale:
+                          type: boolean
+
+    CheckoutConfirmRequest:
+      type: object
+      required: [quote_token, customer_name, customer_phone]
+      properties:
+        quote_token:
+          type: string
+          example: "base64encoded.token.signature"
+        customer_name:
+          type: string
+          example: "John Doe"
+        customer_phone:
+          type: string
+          example: "+99365123456"
+        address:
+          type: string
+          example: "Magtymguly Ave 45, apt 12"
+        order_type:
+          type: string
+          enum: [DELIVERY, PICKUP, DINE_IN, IN_STORE]
+          example: "DELIVERY"
+        payment_method:
+          type: string
+          enum: [CASH_ON_DELIVERY, CARD_ONLINE, WALLET, CARD_TERMINAL, BNPL]
+          example: "CASH_ON_DELIVERY"
+
+    CheckoutConfirmResponse:
+      type: object
+      properties:
+        orders:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderListItem'
+
+    # ============================================
+    # ORDERS
+    # ============================================
+    OrderListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 5001
+        code:
+          type: string
+          example: "ord_abc123"
+        order_number:
+          type: string
+          example: "ORD-260110-001"
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, PREPARING, READY_FOR_PICKUP, OUT_FOR_DELIVERY, DELIVERED, COMPLETED, CANCELLED, REFUNDED]
+          example: "CONFIRMED"
+        order_type:
+          type: string
+          enum: [DELIVERY, PICKUP, DINE_IN, IN_STORE]
+          example: "DELIVERY"
+        total_amount:
+          type: number
+          format: float
+          example: 45.50
+        currency_code:
+          type: string
+          example: "TMT"
+        item_count:
+          type: integer
+          example: 3
+        business_id:
+          type: integer
+          example: 456
+        business_name:
+          type: string
+          example: "Coffee Shop Deluxe"
+        business_logo:
+          type: string
+          format: uri
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        estimated_ready_time:
+          type: string
+          format: date-time
+          nullable: true
+        delivery_agent_id:
+          type: integer
+          nullable: true
+        can_cancel:
+          type: boolean
+          example: true
+        can_reorder:
+          type: boolean
+          example: true
+        can_rate:
+          type: boolean
+          example: false
+
+    OrderDetail:
+      allOf:
+        - $ref: '#/components/schemas/OrderListItem'
+        - type: object
+          properties:
+            customer_name:
+              type: string
+              example: "John Doe"
+            customer_phone:
+              type: string
+              example: "+99365123456"
+            address:
+              type: string
+              example: "Magtymguly Ave 45, apt 12"
+            delivery_instructions:
+              type: string
+              nullable: true
+            latitude:
+              type: number
+              format: float
+              example: 37.9601
+            longitude:
+              type: number
+              format: float
+              example: 58.3261
+            branch:
+              type: object
+              nullable: true
+            employee:
+              type: object
+              nullable: true
+            delivery_agent:
+              type: object
+              nullable: true
+            delivery_address:
+              type: object
+              nullable: true
+            subtotal_amount:
+              type: number
+              format: float
+            discount_amount:
+              type: number
+              format: float
+            delivery_fee:
+              type: number
+              format: float
+            doorstep_fee:
+              type: number
+              format: float
+            is_doorstep_delivery:
+              type: boolean
+            payment_method:
+              type: string
+            payment_status:
+              type: string
+              enum: [PENDING, PAID, PARTIAL, REFUNDED, FAILED]
+            is_paid:
+              type: boolean
+            paid_at:
+              type: string
+              format: date-time
+              nullable: true
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrderItemDetail'
+            status_history:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrderTimelineItem'
+            courier_proof_photo:
+              type: string
+              format: uri
+              nullable: true
+            cancel_reason:
+              type: string
+              nullable: true
+            cancelled_at:
+              type: string
+              format: date-time
+              nullable: true
+            completed_at:
+              type: string
+              format: date-time
+              nullable: true
+            customer_notes:
+              type: string
+              nullable: true
+
+    OrderItemDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        product_id:
+          type: integer
+          nullable: true
+        variant_id:
+          type: integer
+          nullable: true
+        product_name:
+          type: string
+        product_sku:
+          type: string
+          nullable: true
+        variant_name:
+          type: string
+          nullable: true
+        unit:
+          type: string
+        quantity:
+          type: number
+          format: float
+        unit_price:
+          type: number
+          format: float
+        total_price:
+          type: number
+          format: float
+        currency_code:
+          type: string
+        original_unit_price:
+          type: number
+          format: float
+          nullable: true
+        original_currency:
+          type: string
+          nullable: true
+        exchange_rate:
+          type: number
+          format: float
+          nullable: true
+        rate_as_of:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+          nullable: true
+
+    OrderTimelineItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+        previous_status:
+          type: string
+          nullable: true
+        notes:
+          type: string
+          nullable: true
+        changed_by:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    OrderInvoice:
+      type: object
+      properties:
+        order_number:
+          type: string
+        order_code:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+        order_type:
+          type: string
+        payment_method:
+          type: string
+        payment_status:
+          type: string
+        customer_name:
+          type: string
+        customer_phone:
+          type: string
+        address:
+          type: string
+        business:
+          type: object
+        branch:
+          type: object
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              product_name:
+                type: string
+              variant_name:
+                type: string
+                nullable: true
+              unit:
+                type: string
+              quantity:
+                type: number
+              unit_price:
+                type: number
+              total_price:
+                type: number
+              currency_code:
+                type: string
+        subtotal_amount:
+          type: number
+        discount_amount:
+          type: number
+        delivery_fee:
+          type: number
+        doorstep_fee:
+          type: number
+        total_amount:
+          type: number
+        currency_code:
+          type: string
+
+    # ============================================
+    # TRACKING
+    # ============================================
+    OrderTrackingResponse:
+      type: object
+      properties:
+        order_id:
+          type: integer
+        order_code:
+          type: string
+        order_number:
+          type: string
+        status:
+          type: string
+        order_type:
+          type: string
+        estimated_ready_time:
+          type: string
+          format: date-time
+          nullable: true
+        delivery_agent:
+          $ref: '#/components/schemas/DeliveryAgentTrackingInfo'
+        delivery_call:
+          $ref: '#/components/schemas/DeliveryCallTrackingInfo'
+        websocket:
+          $ref: '#/components/schemas/WebSocketInfo'
+
+    DeliveryAgentTrackingInfo:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        avatar:
+          type: string
+          format: uri
+          nullable: true
+        vehicle_type:
+          type: string
+          nullable: true
+        vehicle_number:
+          type: string
+          nullable: true
+        vehicle_model:
+          type: string
+          nullable: true
+        vehicle_color:
+          type: string
+          nullable: true
+        latitude:
+          type: number
+          format: float
+        longitude:
+          type: number
+          format: float
+        status:
+          type: string
+        rating:
+          type: number
+          format: float
+
+    DeliveryCallTrackingInfo:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        status:
+          type: string
+        tier:
+          type: string
+        pickup_address:
+          type: string
+        pickup_lat:
+          type: number
+          format: float
+        pickup_lng:
+          type: number
+          format: float
+        delivery_address:
+          type: string
+        delivery_lat:
+          type: number
+          format: float
+        delivery_lng:
+          type: number
+          format: float
+        weight_kg:
+          type: number
+        distance_km:
+          type: number
+          format: float
+        delivery_fee:
+          type: number
+          format: float
+        currency_code:
+          type: string
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+        completed_at:
+          type: string
+          format: date-time
+          nullable: true
+        proof_photo:
+          type: string
+          format: uri
+          nullable: true
+        fail_reason:
+          type: string
+          nullable: true
+        fail_note:
+          type: string
+          nullable: true
+        driver:
+          $ref: '#/components/schemas/DeliveryAgentTrackingInfo'
+
+    DeliveryProofInfo:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [PICKUP_PHOTO, DROPOFF_PHOTO, SIGNATURE, OTP, BARCODE]
+        url:
+          type: string
+          format: uri
+        latitude:
+          type: number
+          format: float
+        longitude:
+          type: number
+          format: float
+        captured_at:
+          type: string
+          format: date-time
+          nullable: true
+        captured_by:
+          type: string
+          enum: [DRIVER, CUSTOMER, SYSTEM]
+        verified:
+          type: boolean
+        metadata:
+          type: object
+          additionalProperties: true
+
+    WebSocketInfo:
+      type: object
+      properties:
+        url:
+          type: string
+          example: "wss://api.customer.caravan.tm/api/v1/ws/tracking"
+        protocols:
+          type: array
+          items:
+            type: string
+          example: ["tracking.v1"]
+        heartbeat:
+          type: integer
+          example: 30
+        auth_header:
+          type: string
+          example: "Authorization: Bearer <access_token>"
+        subscribe_to:
+          type: array
+          items:
+            type: string
+          example: ["order_ids", "delivery_ids"]
+
+    TrackingSubscribeRequest:
+      type: object
+      properties:
+        order_ids:
+          type: array
+          items:
+            type: integer
+        delivery_ids:
+          type: array
+          items:
+            type: integer
+
+    TrackingSubscribeResponse:
+      type: object
+      properties:
+        websocket_url:
+          type: string
+        subscribe:
+          type: object
+          properties:
+            order_ids:
+              type: array
+              items:
+                type: integer
+            delivery_ids:
+              type: array
+              items:
+                type: integer
+        events:
+          type: array
+          items:
+            type: string
+          example: ["ORDER_STATUS_CHANGE", "DRIVER_LOCATION_UPDATE", "DELIVERY_PROOF", "DELIVERY_EVENT"]
+
+    # ============================================
+    # WALLET
+    # ============================================
+    WalletResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        balance:
+          type: number
+          format: float
+        currency_code:
+          type: string
+        frozen_balance:
+          type: number
+          format: float
+        available_balance:
+          type: number
+          format: float
+
+    WalletTransactionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [TOPUP, PAYMENT, REFUND, CASHBACK, REFERRAL_BONUS, PROMO_BONUS, LOYALTY_REDEEM, ADJUSTMENT, PAYOUT, FROZEN, UNFROZEN]
+        status:
+          type: string
+          enum: [PENDING, COMPLETED, FAILED, CANCELLED]
+        amount:
+          type: number
+          format: float
+        balance_after:
+          type: number
+          format: float
+        reference_id:
+          type: integer
+          nullable: true
+        reference_type:
+          type: string
+          nullable: true
+        description:
+          type: string
+        processed_at:
+          type: string
+          format: date-time
+          nullable: true
+        failed_reason:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+
+    TopupRequest:
+      type: object
+      required: [amount, gateway]
+      properties:
+        amount:
+          type: number
+          format: float
+          minimum: 1
+          maximum: 1000000
+          example: 50.00
+        payment_method_id:
+          type: integer
+          nullable: true
+        gateway:
+          type: string
+          enum: [stripe, local_bank, wallet, bnpl]
+          example: "stripe"
+        return_url:
+          type: string
+          format: uri
+          example: "https://app.caravan.tm/wallet"
+
+    TopupResponse:
+      type: object
+      properties:
+        payment_intent:
+          type: object
+          properties:
+            id:
+              type: integer
+            client_secret:
+              type: string
+            next_action:
+              type: object
+              properties:
+                type:
+                  type: string
+                redirect_url:
+                  type: string
+            amount:
+              type: number
+            currency:
+              type: string
+            status:
+              type: string
+
+    # ============================================
+    # LOYALTY
+    # ============================================
+    LoyaltyResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        points:
+          type: integer
+          example: 1250
+        tier:
+          type: string
+          enum: [BRONZE, SILVER, GOLD, PLATINUM]
+          example: "SILVER"
+        tier_name:
+          type: string
+          example: "Silver"
+        cashback_percent:
+          type: number
+          format: float
+          example: 2.0
+        total_spent:
+          type: number
+          format: float
+          example: 25000.00
+        orders_count:
+          type: integer
+          example: 45
+        progress_percent:
+          type: number
+          format: float
+          example: 65.5
+        next_tier_at:
+          type: integer
+          example: 2000
+        tier_benefits:
+          type: array
+          items:
+            type: string
+          example: ["Кэшбэк 2%", "Приоритетная поддержка", "Ранний доступ к акциям"]
+        referral_code:
+          type: string
+          example: "ABC123XY"
+        referral_count:
+          type: integer
+          example: 5
+        referral_earned:
+          type: number
+          format: float
+          example: 1500.00
+        tier_updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    LoyaltyTransactionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [EARN_ORDER, EARN_REFERRAL, EARN_PROMO, EARN_BONUS, EARN_REVIEW, REDEEM, EXPIRE, ADJUSTMENT, TIER_BONUS]
+        points:
+          type: integer
+        balance_after:
+          type: integer
+        reference_id:
+          type: integer
+          nullable: true
+        reference_type:
+          type: string
+          nullable: true
+        description:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+
+    LoyaltyTierConfig:
+      type: object
+      properties:
+        tier:
+          type: string
+        name:
+          type: string
+        min_points:
+          type: integer
+        cashback_percent:
+          type: number
+          format: float
+        benefits:
+          type: array
+          items:
+            type: string
+
+    LoyaltyProgressResponse:
+      type: object
+      properties:
+        current_tier:
+          type: string
+        current_points:
+          type: integer
+        cashback_percent:
+          type: number
+        progress_percent:
+          type: number
+          format: float
+        next_tier_at:
+          type: integer
+        tier_benefits:
+          type: array
+          items:
+            type: string
+
+    RedeemLoyaltyRequest:
+      type: object
+      required: [points, reward_type]
+      properties:
+        points:
+          type: integer
+          minimum: 1
+          example: 500
+        reward_type:
+          type: string
+          enum: [DISCOUNT, PRODUCT, SHIPPING, GIFT_CARD]
+          example: "DISCOUNT"
+        reward_value:
+          type: string
+          example: "10% off next order"
+        description:
+          type: string
+          example: "Redeemed for 10% discount on next order"
+
+    LoyaltyTiersResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LoyaltyTierConfig'
+
+    # ============================================
+    # REFERRAL
+    # ============================================
+    ReferralInfoResponse:
+      type: object
+      properties:
+        referral_code:
+          type: string
+          example: "ABC123XY"
+        total_referrals:
+          type: integer
+          example: 5
+        pending_referrals:
+          type: integer
+          example: 2
+        qualified_referrals:
+          type: integer
+          example: 3
+        rewarded_referrals:
+          type: integer
+          example: 3
+        total_referrer_points:
+          type: integer
+          example: 2500
+        total_referrer_amount:
+          type: number
+          format: float
+          example: 1500.00
+        config:
+          type: object
+          properties:
+            referrer_points_per_referral:
+              type: integer
+            referred_points_on_signup:
+              type: integer
+            referred_discount_first_order:
+              type: number
+            min_order_amount:
+              type: number
+            referral_validity_days:
+              type: integer
+
+    ReferralHistoryItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        referral_code:
+          type: string
+        status:
+          type: string
+          enum: [PENDING, QUALIFIED, REWARDED, EXPIRED, CANCELLED]
+        referred_name:
+          type: string
+        referred_phone:
+          type: string
+        referred_orders_count:
+          type: integer
+        referred_total_spent:
+          type: number
+        referrer_reward_points:
+          type: integer
+        referrer_reward_amount:
+          type: number
+        referred_reward_points:
+          type: integer
+        referred_reward_amount:
+          type: number
+        qualified_at:
+          type: string
+          format: date-time
+          nullable: true
+        rewarded_at:
+          type: string
+          format: date-time
+          nullable: true
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+
+    ReferralReferredByResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        referral_code:
+          type: string
+        status:
+          type: string
+        referrer_name:
+          type: string
+        referrer_phone:
+          type: string
+        qualified_at:
+          type: string
+          format: date-time
+          nullable: true
+        rewarded_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    ApplyReferralRequest:
+      type: object
+      required: [referral_code]
+      properties:
+        referral_code:
+          type: string
+          example: "ABC123XY"
+
+    ReferralResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        referral_code:
+          type: string
+        status:
+          type: string
+        referred_name:
+          type: string
+        referred_phone:
+          type: string
+        min_order_amount:
+          type: number
+        required_orders:
+          type: integer
+        referrer_reward_points:
+          type: integer
+        referrer_reward_amount:
+          type: number
+        referred_reward_points:
+          type: integer
+        referred_reward_amount:
+          type: number
+        expires_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+
+    # ============================================
+    # PROMOTIONS
+    # ============================================
+    PromoResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: "WELCOME10"
+        name:
+          type: string
+          example: "Welcome Discount"
+        description:
+          type: string
+        type:
+          type: string
+          enum: [PERCENT_OFF, FIXED_OFF, FREE_DELIVERY, BUY_X_GET_Y, LOYALTY_POINTS, FIRST_ORDER, BUNDLE]
+        value:
+          type: number
+          example: 10
+        max_discount:
+          type: number
+          nullable: true
+        min_order_amount:
+          type: number
+          example: 50
+        max_uses_total:
+          type: integer
+          example: 1000
+        max_uses_per_user:
+          type: integer
+          example: 1
+        used_count:
+          type: integer
+        valid_from:
+          type: string
+          format: date-time
+        valid_to:
+          type: string
+          format: date-time
+        target_audience:
+          type: string
+          enum: [ALL, NEW_USERS, LOYALTY_TIER, SPECIFIC_USERS, BIRTHDAY]
+        target_tier:
+          type: string
+          nullable: true
+        target_business_ids:
+          type: array
+          items:
+            type: integer
+        target_category_ids:
+          type: array
+          items:
+            type: integer
+        exclude_business_ids:
+          type: array
+          items:
+            type: integer
+        exclude_category_ids:
+          type: array
+          items:
+            type: integer
+        target_order_types:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+          enum: [ACTIVE, INACTIVE, EXPIRED, EXHAUSTED]
+        is_auto_apply:
+          type: boolean
+        created_at:
+          type: string
+
+    PromoValidateRequest:
+      type: object
+      required: [code, order_amount]
+      properties:
+        code:
+          type: string
+          example: "WELCOME10"
+        order_amount:
+          type: number
+          format: float
+          example: 100.00
+        business_ids:
+          type: array
+          items:
+            type: integer
+        category_ids:
+          type: array
+          items:
+            type: integer
+        order_type:
+          type: string
+          enum: [DELIVERY, PICKUP, DINE_IN, IN_STORE]
+
+    PromoValidateResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        promo:
+          $ref: '#/components/schemas/PromoResponse'
+        discount:
+          type: number
+          format: float
+        discount_type:
+          type: string
+
+    PromoApplyRequest:
+      type: object
+      required: [code, order_amount]
+      properties:
+        code:
+          type: string
+        order_amount:
+          type: number
+          format: float
+        business_ids:
+          type: array
+          items:
+            type: integer
+        category_ids:
+          type: array
+          items:
+            type: integer
+        order_type:
+          type: string
+          enum: [DELIVERY, PICKUP, DINE_IN, IN_STORE]
+
+    # ============================================
+    # PAYMENT METHODS
+    # ============================================
+    SavedPaymentMethodResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [CARD, WALLET, BANK_ACCOUNT, BNPL]
+        brand:
+          type: string
+          enum: [VISA, MASTERCARD, UNIONPAY, MIR, AMEX, DISCOVER, UNKNOWN]
+          nullable: true
+        last4:
+          type: string
+          nullable: true
+        expiry_month:
+          type: integer
+          nullable: true
+        expiry_year:
+          type: integer
+          nullable: true
+        cardholder_name:
+          type: string
+          nullable: true
+        wallet_type:
+          type: string
+          nullable: true
+        bank_name:
+          type: string
+          nullable: true
+        account_last4:
+          type: string
+          nullable: true
+        bnpl_provider:
+          type: string
+          nullable: true
+        is_default:
+          type: boolean
+        is_active:
+          type: boolean
+        is_verified:
+          type: boolean
+        is_expired:
+          type: boolean
+        display_name:
+          type: string
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        use_count:
+          type: integer
+        created_at:
+          type: string
+
+    SavePaymentMethodRequest:
+      type: object
+      required: [type, token, last4]
+      properties:
+        type:
+          type: string
+          enum: [CARD, WALLET, BANK_ACCOUNT, BNPL]
+        brand:
+          type: string
+          enum: [VISA, MASTERCARD, UNIONPAY, MIR, AMEX, DISCOVER]
+        token:
+          type: string
+        last4:
+          type: string
+        expiry_month:
+          type: integer
+          minimum: 1
+          maximum: 12
+        expiry_year:
+          type: integer
+          minimum: 2024
+        cardholder_name:
+          type: string
+        wallet_type:
+          type: string
+          enum: [apple_pay, google_pay, samsung_pay]
+        device_token:
+          type: string
+        bank_name:
+          type: string
+        account_last4:
+          type: string
+        bnpl_provider:
+          type: string
+        gateway:
+          type: string
+        gateway_customer_id:
+          type: string
+        gateway_payment_method_id:
+          type: string
+        is_default:
+          type: boolean
+
+    PaymentGatewayConfig:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [STRIPE, LOCAL_BANK, WALLET, BNPL, CASH, TERMINAL]
+        name:
+          type: string
+        supported_methods:
+          type: array
+          items:
+            type: string
+        supported_currencies:
+          type: array
+          items:
+            type: string
+        min_amount:
+          type: number
+        max_amount:
+          type: number
+        fee_percent:
+          type: number
+        fee_fixed:
+          type: number
+
+    PaymentIntentRequest:
+      type: object
+      required: [amount, gateway]
+      properties:
+        order_id:
+          type: integer
+          nullable: true
+        amount:
+          type: number
+          format: float
+          minimum: 0.01
+        currency_code:
+          type: string
+          example: "TMT"
+        gateway:
+          type: string
+          enum: [stripe, local_bank, wallet, bnpl, cash, terminal]
+        saved_payment_method_id:
+          type: integer
+          nullable: true
+        payment_method_type:
+          type: string
+          enum: [card, wallet, bank_transfer, bnpl, cash]
+        return_url:
+          type: string
+          format: uri
+        description:
+          type: string
+
+    PaymentIntentResponse:
+      type: object
+      properties:
+        payment_intent:
+          type: object
+          properties:
+            id:
+              type: integer
+            client_secret:
+              type: string
+            next_action:
+              type: object
+              nullable: true
+            amount:
+              type: number
+            currency:
+              type: string
+            status:
+              type: string
+              enum: [CREATED, REQUIRES_ACTION, PROCESSING, SUCCEEDED, FAILED, CANCELLED, REFUNDED, PARTIALLY_REFUNDED]
+            gateway:
+              type: string
+
+    RefundRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          format: float
+          minimum: 0.01
+        reason:
+          type: string
+
+    RefundResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        refund:
+          type: object
+          properties:
+            id:
+              type: integer
+            gateway_refund_id:
+              type: string
+            amount:
+              type: number
+            currency_code:
+              type: string
+            reason:
+              type: string
+            status:
+              type: string
+            processed_at:
+              type: string
+              format: date-time
+            failed_reason:
+              type: string
+              nullable: true
+
+    # ============================================
+    # SUBSCRIPTION ORDERS
+    # ============================================
+    SubscriptionOrderResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        frequency:
+          type: string
+          enum: [DAILY, WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, CUSTOM]
+        custom_cron:
+          type: string
+          nullable: true
+        day_of_week:
+          type: integer
+          nullable: true
+        day_of_month:
+          type: integer
+          nullable: true
+        time_of_day:
+          type: string
+          example: "10:00"
+        delivery_type:
+          type: string
+          enum: [DELIVERY, PICKUP]
+        delivery_address_id:
+          type: integer
+          nullable: true
+        delivery_instructions:
+          type: string
+        payment_method_id:
+          type: integer
+          nullable: true
+        use_wallet:
+          type: boolean
+        end_at:
+          type: string
+          format: date-time
+          nullable: true
+        max_orders:
+          type: integer
+          nullable: true
+        orders_count:
+          type: integer
+        max_skips_allowed:
+          type: integer
+        skip_count:
+          type: integer
+        notify_before_hours:
+          type: integer
+        discount_percent:
+          type: number
+        promo_code:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, PAUSED, CANCELLED, EXPIRED, FAILED, PENDING]
+        next_order_at:
+          type: string
+          format: date-time
+          nullable: true
+        last_order_at:
+          type: string
+          format: date-time
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              product_id:
+                type: integer
+              variant_id:
+                type: integer
+                nullable: true
+              product_name:
+                type: string
+              variant_name:
+                type: string
+                nullable: true
+              quantity:
+                type: number
+              unit_price_snapshot:
+                  type: number
+              currency_code:
+                type: string
+              is_wholesale:
+                type: boolean
+              is_credit:
+                type: boolean
+              notes:
+                type: string
+        created_at:
+          type: string
+
+    CreateSubscriptionRequest:
+      type: object
+      required: [frequency, time_of_day, delivery_type, items]
+      properties:
+        frequency:
+          type: string
+          enum: [DAILY, WEEKLY, BIWEEKLY, MONTHLY, QUARTERLY, CUSTOM]
+        custom_cron:
+          type: string
+        day_of_week:
+          type: integer
+        day_of_month:
+          type: integer
+        time_of_day:
+          type: string
+          pattern: '^([01]\d|2[0-3]):([0-5]\d)$'
+          example: "10:00"
+        template_order_id:
+          type: integer
+        delivery_type:
+          type: string
+          enum: [DELIVERY, PICKUP]
+        delivery_address_id:
+          type: integer
+        delivery_instructions:
+          type: string
+        payment_method_id:
+          type: integer
+        use_wallet:
+          type: boolean
+        end_at:
+          type: string
+          format: date-time
+        max_orders:
+          type: integer
+        max_skips_allowed:
+          type: integer
+        notify_before_hours:
+          type: integer
+        discount_percent:
+          type: number
+        promo_code:
+          type: string
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id:
+                type: integer
+              variant_id:
+                type: integer
+                nullable: true
+              quantity:
+                type: number
+                minimum: 0.01
+              is_wholesale:
+                type: boolean
+              is_credit:
+                type: boolean
+              notes:
+                type: string
+
+    # ============================================
+    # GROUP ORDERS
+    # ============================================
+    GroupOrderResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+          enum: [OFFICE, FRIENDS, FAMILY, EVENT, BULK_BUY]
+        status:
+          type: string
+          enum: [DRAFT, OPEN, CLOSING, SUBMITTED, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED, FAILED]
+        creator_id:
+          type: integer
+        creator_name:
+          type: string
+        business_id:
+          type: integer
+        business_name:
+          type: string
+        min_participants:
+          type: integer
+        max_participants:
+          type: integer
+        total_participants:
+          type: integer
+        order_deadline:
+          type: string
+          format: date-time
+          nullable: true
+        auto_submit:
+          type: boolean
+        delivery_type:
+          type: string
+        payment_method:
+          type: string
+          enum: [SPLIT, CREATOR_PAYS, COLLECTOR_PAYS]
+        group_discount_percent:
+          type: number
+        group_discount_min_orders:
+          type: integer
+        total_items:
+          type: integer
+        subtotal_amount:
+          type: number
+        discount_amount:
+          type: number
+        delivery_fee:
+          type: number
+        total_amount:
+          type: number
+        currency_code:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    GroupOrderDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/GroupOrderResponse'
+        - type: object
+          properties:
+            participants:
+              type: array
+              items:
+                $ref: '#/components/schemas/GroupOrderParticipantResponse'
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/GroupOrderItemResponse'
+            delivery_address_id:
+              type: integer
+              nullable: true
+            delivery_instructions:
+              type: string
+            delivery_time_window_start:
+              type: string
+              format: date-time
+              nullable: true
+            delivery_time_window_end:
+              type: string
+              format: date-time
+              nullable: true
+            collector_id:
+              type: integer
+              nullable: true
+
+    GroupOrderParticipantResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        customer_id:
+          type: integer
+        customer_name:
+          type: string
+        customer_phone:
+          type: string
+        role:
+          type: string
+          enum: [CREATOR, PARTICIPANT, PAYER, COLLECTOR]
+        status:
+          type: string
+        has_paid:
+          type: boolean
+        paid_amount:
+          type: number
+        owed_amount:
+          type: number
+        payment_method:
+          type: string
+        delivery_address_id:
+          type: integer
+          nullable: true
+        notify_on_updates:
+          type: boolean
+        notify_on_deadline:
+          type: boolean
+        created_at:
+          type: string
+
+    GroupOrderItemResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        participant_id:
+          type: integer
+        product_id:
+          type: integer
+        product_name:
+          type: string
+        variant_id:
+          type: integer
+          nullable: true
+        variant_name:
+          type: string
+          nullable: true
+        quantity:
+          type: number
+        unit_price:
+          type: number
+        total_price:
+          type: number
+        currency_code:
+          type: string
+        notes:
+          type: string
+        attributes:
+          type: object
+        status:
+          type: string
+        created_at:
+          type: string
+
+    CreateGroupOrderRequest:
+      type: object
+      required: [name, type, min_participants, max_participants, delivery_type]
+      properties:
+        branch_id:
+          type: integer
+        name:
+          type: string
+          minLength: 3
+        description:
+          type: string
+        type:
+          type: string
+          enum: [OFFICE, FRIENDS, FAMILY, EVENT, BULK_BUY]
+        min_participants:
+          type: integer
+          minimum: 2
+        max_participants:
+          type: integer
+          minimum: 2
+        order_deadline:
+          type: string
+          format: date-time
+        auto_submit:
+          type: boolean
+        delivery_type:
+          type: string
+          enum: [DELIVERY, PICKUP]
+        delivery_address_id:
+          type: integer
+        delivery_instructions:
+          type: string
+        delivery_time_window_start:
+          type: string
+          format: date-time
+        delivery_time_window_end:
+          type: string
+          format: date-time
+        payment_method:
+          type: string
+          enum: [SPLIT, CREATOR_PAYS, COLLECTOR_PAYS]
+        collector_id:
+          type: integer
+        group_discount_percent:
+          type: number
+        group_discount_min_orders:
+          type: integer
+        currency_code:
+          type: string
+
+    AddGroupOrderItemRequest:
+      type: object
+      required: [product_id, quantity]
+      properties:
+        product_id:
+          type: integer
+        variant_id:
+          type: integer
+        quantity:
+          type: number
+          minimum: 0.01
+        notes:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: true
+
+    UpdateGroupOrderItemRequest:
+      type: object
+      properties:
+        quantity:
+          type: number
+          minimum: 0.01
+        notes:
+          type: string
+        attributes:
+          type: object
+          additionalProperties: true
+
+    GroupOrderInviteRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          enum: [PARTICIPANT, PAYER, COLLECTOR]
+
+    # ============================================
+    # GIFT CARDS
+    # ============================================
+    GiftCardResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+        type:
+          type: string
+          enum: [DIGITAL, PHYSICAL, PROMO]
+        design_name:
+          type: string
+        design_image:
+          type: string
+          format: uri
+          nullable: true
+        initial_amount:
+          type: number
+        current_balance:
+          type: number
+        currency_code:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, REDEEMED, EXPIRED, CANCELLED, PENDING]
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        recipient_name:
+          type: string
+        recipient_email:
+          type: string
+        recipient_phone:
+          type: string
+        purchaser_id:
+          type: integer
+          nullable: true
+        created_at:
+          type: string
+
+    GiftCardDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/GiftCardResponse'
+        - type: object
+          properties:
+            message:
+              type: string
+            activated_at:
+              type: string
+              format: date-time
+              nullable: true
+            redeemed_at:
+              type: string
+              format: date-time
+              nullable: true
+            redeemed_by:
+              type: integer
+              nullable: true
+            redeemed_order_id:
+              type: integer
+              nullable: true
+            delivery_address_id:
+              type: integer
+              nullable: true
+            tracking_number:
+              type: string
+              nullable: true
+
+    GiftCardTransactionResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [PURCHASE, TOPUP, REDEEM, REFUND, EXPIRED, CANCELLED, TRANSFER]
+        amount:
+          type: number
+        balance_after:
+          type: number
+        reference_id:
+          type: integer
+          nullable: true
+        reference_type:
+          type: string
+        description:
+          type: string
+        processed_at:
+          type: string
+          format: date-time
+
+    GiftCardDesignResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        image_url:
+          type: string
+          format: uri
+        back_image_url:
+          type: string
+          format: uri
+        thumbnail_url:
+          type: string
+          format: uri
+        customizable_fields:
+          type: array
+          items:
+            type: string
+        is_premium:
+          type: boolean
+        sort_order:
+          type: integer
+
+    CreateGiftCardRequest:
+      type: object
+      required: [amount]
+      properties:
+        recipient_email:
+          type: string
+          format: email
+        recipient_phone:
+          type: string
+        recipient_name:
+          type: string
+        message:
+          type: string
+        type:
+          type: string
+          enum: [DIGITAL, PHYSICAL, PROMO]
+        design_id:
+          type: integer
+        amount:
+          type: number
+          minimum: 1
+        currency_code:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+        delivery_address_id:
+          type: integer
+
+    GiftCardBalanceResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        token:
+          type: string
+        initial_amount:
+          type: number
+        current_balance:
+          type: number
+        currency_code:
+          type: string
+        status:
+          type: string
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        design_name:
+          type: string
+        design_image_url:
+          type: string
+          format: uri
+
+    GiftCardRedeemRequest:
+      type: object
+      required: [token, order_id, amount]
+      properties:
+        token:
+          type: string
+        order_id:
+          type: integer
+        amount:
+          type: number
+          minimum: 0.01
+
+    # ============================================
+    # SCHEDULED DELIVERY
+    # ============================================
+    DeliveryTimeSlotResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        business_id:
+          type: integer
+        branch_id:
+          type: integer
+          nullable: true
+        name:
+          type: string
+        description:
+          type: string
+        start_time:
+          type: string
+          example: "09:00"
+        end_time:
+          type: string
+          example: "11:00"
+        days_of_week:
+          type: array
+          items:
+            type: integer
+          example: [1, 2, 3, 4, 5]
+        max_orders_per_slot:
+          type: integer
+        current_orders:
+          type: integer
+        delivery_fee:
+          type: number
+        min_order_amount:
+          type: number
+        free_delivery_from:
+          type: number
+        order_types:
+          type: array
+          items:
+            type: string
+        min_lead_time_minutes:
+          type: integer
+        max_advance_days:
+          type: integer
+        is_active:
+          type: boolean
+        is_default:
+          type: boolean
+        sort_order:
+          type: integer
+
+    DeliverySlotAvailability:
+      type: object
+      properties:
+        slot_id:
+          type: integer
+        name:
+          type: string
+        start_time:
+          type: string
+        end_time:
+          type: string
+        delivery_fee:
+          type: number
+        min_order_amount:
+          type: number
+        free_delivery_from:
+          type: number
+        capacity:
+          type: integer
+        remaining:
+          type: integer
+
+    ScheduledDeliveryResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        order_id:
+          type: integer
+        business:
+          type: object
+        time_slot:
+          $ref: '#/components/schemas/DeliveryTimeSlotResponse'
+        delivery_date:
+          type: string
+          example: "2026-01-15"
+        window_start:
+          type: string
+          format: date-time
+        window_end:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum: [PENDING, CONFIRMED, PREPARING, READY, OUT_FOR_DELIVERY, DELIVERED, CANCELLED, FAILED, RESCHEDULED]
+        delivery_address:
+          type: object
+        delivery_instructions:
+          type: string
+        delivery_type:
+          type: string
+        delivery_agent:
+          type: object
+          nullable: true
+        confirmed_at:
+          type: string
+          format: date-time
+          nullable: true
+        prepared_at:
+          type: string
+          format: date-time
+          nullable: true
+        picked_up_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        rescheduled_at:
+          type: string
+          format: date-time
+          nullable: true
+        reschedule_reason:
+          type: string
+        customer_notified:
+          type: boolean
+        reminder_sent:
+          type: boolean
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    CreateScheduledDeliveryRequest:
+      type: object
+      required: [order_id, time_slot_id, delivery_date]
+      properties:
+        order_id:
+          type: integer
+        time_slot_id:
+          type: integer
+        delivery_date:
+          type: string
+          example: "2026-01-15"
+        delivery_address_id:
+          type: integer
+        delivery_instructions:
+          type: string
+
+    RescheduleDeliveryRequest:
+      type: object
+      required: [time_slot_id, delivery_date]
+      properties:
+        time_slot_id:
+          type: integer
+        delivery_date:
+          type: string
+          example: "2026-01-16"
+        reason:
+          type: string
+
+    CancelScheduledDeliveryRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+
+    # ============================================
+    # RECOMMENDATIONS
+    # ============================================
+    RecommendationResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        product_id:
+          type: integer
+        variant_id:
+          type: integer
+          nullable: true
+        type:
+          type: string
+          enum: [PERSONALIZED, SIMILAR, FREQUENTLY_BOUGHT_TOGETHER, REORDER, TRENDING, NEW_ARRIVAL, SEASONAL, CROSS_SELL]
+        source:
+          type: string
+          enum: [ML_MODEL, COLLABORATIVE, CONTENT_BASED, HYBRID, RULE_BASED, BUSINESS_LOGISTIC]
+        score:
+          type: number
+          format: float
+        rank:
+          type: integer
+        reason:
+          type: string
+        reason_code:
+          type: string
+        context:
+          type: object
+        experiment_id:
+          type: integer
+          nullable: true
+        impressed_at:
+          type: string
+          format: date-time
+          nullable: true
+        clicked_at:
+          type: string
+          format: date-time
+          nullable: true
+        added_to_cart_at:
+          type: string
+          format: date-time
+          nullable: true
+        purchased_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+
+    RecommendationStatsResponse:
+      type: object
+      properties:
+        total_generated:
+          type: integer
+        total_impressed:
+          type: integer
+        total_clicked:
+          type: integer
+        total_added_to_cart:
+          type: integer
+        total_purchased:
+          type: integer
+        ctr_percent:
+          type: number
+          format: float
+        conversion_rate_percent:
+          type: number
+          format: float
+
+    # ============================================
+    # A/B TESTING EXPERIMENTS
+    # ============================================
+    ExperimentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        hypothesis:
+          type: string
+        type:
+          type: string
+          enum: [FEATURE, UI, PRICING, PROMO, RECOMMENDATION, NOTIFICATION, CHECKOUT]
+        status:
+          type: string
+          enum: [DRAFT, RUNNING, PAUSED, COMPLETED, ARCHIVED]
+        target_audience:
+          type: string
+        targeting_rules:
+          type: object
+        total_traffic_percent:
+          type: integer
+        start_at:
+          type: string
+          format: date-time
+          nullable: true
+        end_at:
+          type: string
+          format: date-time
+          nullable: true
+        min_sample_size:
+          type: integer
+        primary_metric:
+          type: string
+        metric_direction:
+          type: string
+          enum: [INCREASE, DECREASE]
+        significance_level:
+          type: number
+        minimum_detectable_effect:
+          type: number
+        variants:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              name:
+                type: string
+              description:
+                type: string
+              traffic_percent:
+                type: integer
+              is_control:
+                type: boolean
+              config:
+                type: object
+              participants_count:
+                type: integer
+              conversions_count:
+                type: integer
+              conversion_rate:
+                type: number
+              revenue_per_user:
+                type: number
+              p_value:
+                type: number
+              confidence:
+                type: number
+              lift_percent:
+                type: number
+        winner_variant_id:
+          type: integer
+          nullable: true
+        conclusion:
+          type: string
+        created_at:
+          type: string
+        updated_at:
+          type: string
+
+    ExperimentVariantConfig:
+      type: object
+      properties:
+        in_experiment:
+          type: boolean
+        variant:
+          type: object
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            is_control:
+              type: boolean
+            config:
+              type: object
+
+    # ============================================
+    # ANALYTICS
+    # ============================================
+    FunnelStepResponse:
+      type: object
+      properties:
+        step:
+          type: integer
+        event_type:
+          type: string
+        count:
+          type: integer
+        conversion_percent:
+          type: number
+          format: float
+
+    RevenueMetricsResponse:
+      type: object
+      properties:
+        total_revenue:
+          type: number
+        order_count:
+          type: integer
+        aov:
+          type: number
+        arpu:
+          type: number
+
+    EngagementMetricsResponse:
+      type: object
+      properties:
+        session_count:
+          type: integer
+        avg_session_duration:
+          type: number
+        pages_per_session:
+          type: number
+        feature_adoption:
+          type: object
+          additionalProperties:
+            type: integer
+
+    CustomerSegmentResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        rules:
+          type: object
+        member_count:
+          type: integer
+        last_computed:
+          type: string
+          format: date-time
+          nullable: true
+        is_active:
+          type: boolean
+        created_at:
+          type: string
+
+    ReportResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        type:
+          type: string
+        format:
+          type: string
+        parameters:
+          type: object
+        schedule:
+          type: string
+        last_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        next_run_at:
+          type: string
+          format: date-time
+          nullable: true
+        status:
+          type: string
+        error_message:
+          type: string
+        result_url:
+          type: string
+        row_count:
+          type: integer
+        created_at:
+          type: string
+
+    # ============================================
+    # WEBHOOK EVENTS
+    # ============================================
+    WebSocketEvent:
+      oneOf:
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [WELCOME]
+            customer_id:
+              type: integer
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [ORDER_STATUS_CHANGE]
+            order_id:
+              type: integer
+            old_status:
+              type: string
+            new_status:
+              type: string
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [DRIVER_LOCATION_UPDATE]
+            order_id:
+              type: integer
+            driver_id:
+              type: integer
+            latitude:
+              type: number
+            longitude:
+              type: number
+            speed:
+              type: number
+            heading:
+              type: number
+            eta_minutes:
+              type: integer
+            timestamp:
+              type: string
+              format: date-time
+        - type: object
+          properties:
+            type:
+              type: string
+              enum: [DELIVERY_PROOF]
+            order_id:
+              type: integer
+            proof_type:
+              type: string
+              enum: [PICKUP_PHOTO, DROPOFF_PHOTO, SIGNATURE, OTP, BARCODE]
+            url:
+              type: string
+              format: uri
+            latitude:
+              type: number
+            longitude:
+              type: number
+            captured_at:
+              type: string
+              format: date-time
+            captured_by:
+              type: string
+            verified:
+              type: boolean
+
+paths:
+  # ============================================
+  # HEALTH & PUBLIC
+  # ============================================
+  /health:
+    get:
+      tags: [Health]
+      summary: Health check endpoint
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: "ok"
+                  service:
+                    type: string
+                    example: "caravan-customer-api"
+
+  /ws/tracking:
+    get:
+      tags: [WebSocket]
+      summary: WebSocket connection for real-time tracking
+      parameters:
+        - name: token
+          in: query
+          schema:
+            type: string
+          description: JWT access token
+      responses:
+        '101':
+          description: Switching protocols to WebSocket
+        '401':
+          description: Unauthorized
+
+  # ============================================
+  # AUTHENTICATION
+  # ============================================
+  /customer/otp/send:
+    post:
+      tags: [Authentication]
+      summary: Send OTP for passwordless login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OTPSendRequest'
+      responses:
+        '200':
+          description: OTP sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OTPSendResponse'
+        '400':
+          description: Phone number required
+        '429':
+          description: Rate limited
+
+  /customer/otp/verify:
+    post:
+      tags: [Authentication]
+      summary: Verify OTP and login/register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OTPVerifyRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OTPVerifyResponse'
+        '400':
+          description: Invalid request
+        '401':
+          description: Invalid OTP
+        '429':
+          description: Rate limited
+
+  /customer/refresh:
+    post:
+      tags: [Authentication]
+      summary: Refresh access token
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Tokens refreshed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  refresh_token:
+                    type: string
+                  expires_in:
+                    type: integer
+
+  # ============================================
+  # CUSTOMER PROFILE
+  # ============================================
+  /customer/me:
+    get:
+      tags: [Customer Profile]
+      summary: Get current customer profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Customer profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customer:
+                    $ref: '#/components/schemas/CustomerProfile'
+        '401':
+          description: Unauthorized
+
+  /customer/me:
+    put:
+      tags: [Customer Profile]
+      summary: Update customer profile
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerUpdateRequest'
+      responses:
+        '200':
+          description: Profile updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customer:
+                    $ref: '#/components/schemas/CustomerProfile'
+        '400':
+          description: Validation error
+
+  /customer/logout:
+    post:
+      tags: [Authentication]
+      summary: Logout and revoke tokens
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logged out successfully
+
+  # ============================================
+  # ADDRESSES
+  # ============================================
+  /customer/addresses:
+    get:
+      tags: [Addresses]
+      summary: List customer addresses
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: List of addresses
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AddressResponse'
+
+  /customer/addresses/default:
+    get:
+      tags: [Addresses]
+      summary: Get default address
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Default address
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AddressResponse'
+        '404':
+          description: No default address set
+
+  /customer/addresses:
+    post:
+      tags: [Addresses]
+      summary: Create new address
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAddressRequest'
+      responses:
+        '201':
+          description: Address created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AddressResponse'
+        '400':
+          description: Validation error
+
+  /customer/addresses/{id}:
+    get:
+      tags: [Addresses]
+      summary: Get address by ID
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Address details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AddressResponse'
+        '404':
+          description: Address not found
+
+    put:
+      tags: [Addresses]
+      summary: Update address
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAddressRequest'
+      responses:
+        '200':
+          description: Address updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AddressResponse'
+
+    delete:
+      tags: [Addresses]
+      summary: Delete address
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Address deleted
+
+  /customer/addresses/{id}/default:
+    put:
+      tags: [Addresses]
+      summary: Set address as default
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Default address updated
+
+  # ============================================
+  # CART
+  # ============================================
+  /customer/cart:
+    get:
+      tags: [Cart]
+      summary: Get customer cart
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cart with items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CartResponse'
+
+  /customer/cart/count:
+    get:
+      tags: [Cart]
+      summary: Get cart item count
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Item count
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+
+  /customer/cart:
+    post:
+      tags: [Cart]
+      summary: Add item to cart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddToCartRequest'
+      responses:
+        '200':
+          description: Item added/updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CartResponse'
+
+  /customer/cart/items/{id}:
+    put:
+      tags: [Cart]
+      summary: Update cart item
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCartItemRequest'
+      responses:
+        '200':
+          description: Item updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CartResponse'
+
+    delete:
+      tags: [Cart]
+      summary: Remove item from cart
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Item removed
+
+  /customer/cart:
+    delete:
+      tags: [Cart]
+      summary: Clear cart
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Cart cleared
+
+  /customer/cart/promo:
+    post:
+      tags: [Cart]
+      summary: Apply promo code to cart
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [promo_code]
+              properties:
+                promo_code:
+                  type: string
+      responses:
+        '200':
+          description: Promo applied
+
+    delete:
+      tags: [Cart]
+      summary: Remove promo from cart
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Promo removed
+
+  /customer/cart/validate:
+    post:
+      tags: [Cart]
+      summary: Validate cart for checkout
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CartValidationResponse'
+
+  /customer/cart/reorder/{id}:
+    post:
+      tags: [Cart]
+      summary: Reorder from previous order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cart created from order
+
+  # ============================================
+  # CHECKOUT
+  # ============================================
+  /customer/checkout/quote:
+    post:
+      tags: [Checkout]
+      summary: Get checkout quote
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutQuoteRequest'
+      responses:
+        '200':
+          description: Checkout quote
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quote:
+                    $ref: '#/components/schemas/CheckoutQuoteResponse'
+        '400':
+          description: Validation error
+        '409':
+          description: Quote conflict (stock, expired)
+        '422':
+          description: Unprocessable (rate not found, product not sellable)
+
+  /customer/checkout:
+    post:
+      tags: [Checkout]
+      summary: Confirm checkout
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutConfirmRequest'
+      responses:
+        '201':
+          description: Orders created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderListItem'
+        '400':
+          description: Invalid request
+        '409':
+          description: Quote expired/mismatched/already used
+        '422':
+          description: Insufficient stock
+
+  /customer/checkout/promo:
+    post:
+      tags: [Checkout]
+      summary: Apply promo to checkout
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoApplyRequest'
+      responses:
+        '200':
+          description: Promo applied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applied:
+                    type: boolean
+                  promo:
+                    $ref: '#/components/schemas/PromoResponse'
+                  discount:
+                    type: number
+                  discount_type:
+                    type: string
+
+  # ============================================
+  # ORDERS
+  # ============================================
+  /customer/orders:
+    get:
+      tags: [Orders]
+      summary: List customer orders
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: order_type
+          in: query
+          schema:
+            type: string
+        - name: business_id
+          in: query
+          schema:
+            type: integer
+        - name: created_from
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: created_to
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [created_at, total_amount, status]
+            default: created_at
+        - name: order
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Paginated orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderListItem'
+                  meta:
+                    $ref: '#/components/schemas/PaginatedResponse/properties/meta'
+
+  /customer/orders/active:
+    get:
+      tags: [Orders]
+      summary: Get active orders
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderListItem'
+
+  /customer/orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get order details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Order details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderDetail'
+        '404':
+          description: Order not found
+
+  /customer/orders/{id}/timeline:
+    get:
+      tags: [Orders]
+      summary: Get order timeline
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Timeline events
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/OrderTimelineItem'
+
+  /customer/orders/{id}/invoice:
+    get:
+      tags: [Orders]
+      summary: Get order invoice
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Invoice data
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderInvoice'
+
+  /customer/orders/{id}/cancel:
+    post:
+      tags: [Orders]
+      summary: Cancel order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Order cancelled
+        '409':
+          description: Cannot cancel in current status
+
+  /customer/orders/{id}/reorder:
+    post:
+      tags: [Orders]
+      summary: Reorder from previous order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Cart created from order
+
+  /customer/orders/{id}/rate:
+    post:
+      tags: [Orders]
+      summary: Rate order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                business_rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                product_ratings:
+                  type: object
+                  additionalProperties:
+                    type: integer
+                    minimum: 1
+                    maximum: 5
+                delivery_rating:
+                  type: integer
+                  minimum: 1
+                  maximum: 5
+                comment:
+                  type: string
+      responses:
+        '200':
+          description: Rating submitted
+
+  /customer/orders/{id}/tip:
+    post:
+      tags: [Orders]
+      summary: Tip delivery agent
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount]
+              properties:
+                amount:
+                  type: number
+                  minimum: 0.01
+      responses:
+        '200':
+          description: Tip added
+
+  # ============================================
+  # TRACKING
+  # ============================================
+  /customer/tracking/{id}:
+    get:
+      tags: [Tracking]
+      summary: Get order tracking info
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Tracking info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrderTrackingResponse'
+
+  /customer/tracking/{id}/history:
+    get:
+      tags: [Tracking]
+      summary: Get tracking history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Location history
+
+  /customer/tracking/subscribe:
+    get:
+      tags: [Tracking]
+      summary: Get WebSocket subscription info
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Subscription info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrackingSubscribeResponse'
+
+  /customer/tracking/proof/{id}:
+    get:
+      tags: [Tracking]
+      summary: Get delivery proof
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Proof of delivery
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DeliveryProofInfo'
+
+  # ============================================
+  # WALLET
+  # ============================================
+  /customer/wallet:
+    get:
+      tags: [Wallet]
+      summary: Get wallet with recent transactions
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Wallet details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  wallet:
+                    $ref: '#/components/schemas/WalletResponse'
+                  transactions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WalletTransactionResponse'
+
+  /customer/wallet/balance:
+    get:
+      tags: [Wallet]
+      summary: Get wallet balance
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Balance info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  balance:
+                    type: number
+                  currency_code:
+                    type: string
+                  frozen_balance:
+                    type: number
+                  available:
+                    type: number
+
+  /customer/wallet/transactions:
+    get:
+      tags: [Wallet]
+      summary: Get transaction history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaction history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WalletTransactionResponse'
+                  meta:
+                    $ref: '#/components/schemas/PaginatedResponse/properties/meta'
+
+  /customer/wallet/topup:
+    post:
+      tags: [Wallet]
+      summary: Initiate wallet top-up
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopupRequest'
+      responses:
+        '200':
+          description: Payment intent created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_intent:
+                    $ref: '#/components/schemas/PaymentIntentResponse/properties/payment_intent'
+
+  /customer/wallet/topup/{id}/confirm:
+    post:
+      tags: [Wallet]
+      summary: Confirm top-up payment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Top-up confirmed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  wallet:
+                    $ref: '#/components/schemas/WalletResponse'
+                  transaction:
+                    $ref: '#/components/schemas/WalletTransactionResponse'
+
+  # ============================================
+  # LOYALTY
+  # ============================================
+  /customer/loyalty:
+    get:
+      tags: [Loyalty]
+      summary: Get loyalty profile
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Loyalty profile
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  loyalty:
+                    $ref: '#/components/schemas/LoyaltyResponse'
+
+  /customer/loyalty/tiers:
+    get:
+      tags: [Loyalty]
+      summary: Get all loyalty tiers
+      responses:
+        '200':
+          description: Loyalty tiers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LoyaltyTierConfig'
+
+  /customer/loyalty/progress:
+    get:
+      tags: [Loyalty]
+      summary: Get loyalty progress
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Progress to next tier
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoyaltyProgressResponse'
+
+  /customer/loyalty/transactions:
+    get:
+      tags: [Loyalty]
+      summary: Get loyalty transaction history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Transaction history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LoyaltyTransactionResponse'
+                  meta:
+                    $ref: '#/components/schemas/PaginatedResponse/properties/meta'
+
+  /customer/loyalty/redeem:
+    post:
+      tags: [Loyalty]
+      summary: Redeem loyalty points
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RedeemLoyaltyRequest'
+      responses:
+        '200':
+          description: Points redeemed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  loyalty:
+                    $ref: '#/components/schemas/LoyaltyResponse'
+                  transaction:
+                    $ref: '#/components/schemas/LoyaltyTransactionResponse'
+
+  # ============================================
+  # REFERRAL
+  # ============================================
+  /customer/referral:
+    get:
+      tags: [Referral]
+      summary: Get referral info and stats
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Referral info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReferralInfoResponse'
+
+  /customer/referral/history:
+    get:
+      tags: [Referral]
+      summary: Get referral history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Referral history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReferralHistoryItem'
+                  meta:
+                    $ref: '#/components/schemas/PaginatedResponse/properties/meta'
+
+  /customer/referral/apply:
+    post:
+      tags: [Referral]
+      summary: Apply referral code
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyReferralRequest'
+      responses:
+        '200':
+          description: Referral applied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  referral:
+                    $ref: '#/components/schemas/ReferralResponse'
+        '409':
+          description: Already referred
+
+  /customer/referral/referred-by:
+    get:
+      tags: [Referral]
+      summary: Get referrer info
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Referrer info
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ReferralReferredByResponse'
+        '404':
+          description: Not referred by anyone
+
+  # ============================================
+  # PROMOTIONS
+  # ============================================
+  /promos/validate:
+    post:
+      tags: [Promotions]
+      summary: Validate promo code (public)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoValidateRequest'
+      responses:
+        '200':
+          description: Promo validation result
+        '404':
+          description: Promo not found
+        '422':
+          description: Promo invalid
+
+  /customer/promos:
+    get:
+      tags: [Promotions]
+      summary: Get available promos
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Available promos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PromoResponse'
+
+  /customer/promos/{id}:
+    get:
+      tags: [Promotions]
+      summary: Get promo details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Promo details
+
+  /customer/checkout/promo:
+    post:
+      tags: [Promotions]
+      summary: Apply promo to checkout
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PromoApplyRequest'
+      responses:
+        '200':
+          description: Promo applied to checkout
+
+  # ============================================
+  # PAYMENT METHODS
+  # ============================================
+  /customer/payment-methods:
+    get:
+      tags: [Payment Methods]
+      summary: List saved payment methods
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Payment methods
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SavedPaymentMethodResponse'
+
+  /customer/payment-methods/default:
+    get:
+      tags: [Payment Methods]
+      summary: Get default payment method
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Default payment method
+        '404':
+          description: No default set
+
+    post:
+      tags: [Payment Methods]
+      summary: Save new payment method
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SavePaymentMethodRequest'
+      responses:
+        '201':
+          description: Payment method saved
+
+  /customer/payment-methods/{id}:
+    get:
+      tags: [Payment Methods]
+      summary: Get payment method
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Payment method details
+
+    put:
+      tags: [Payment Methods]
+      summary: Update payment method
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cardholder_name:
+                  type: string
+                is_default:
+                  type: boolean
+                is_active:
+                  type: boolean
+                nickname:
+                  type: string
+      responses:
+        '200':
+          description: Payment method updated
+
+    delete:
+      tags: [Payment Methods]
+      summary: Delete payment method
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Payment method deleted
+
+    put:
+      path: /customer/payment-methods/{id}/default
+      tags: [Payment Methods]
+      summary: Set default payment method
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Default updated
+
+  /customer/payment/gateways:
+    get:
+      tags: [Payment Methods]
+      summary: Get available payment gateways
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Available gateways
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PaymentGatewayConfig'
+
+  /customer/payment/intents:
+    post:
+      tags: [Payment Methods]
+      summary: Create payment intent
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentIntentRequest'
+      responses:
+        '200':
+          description: Payment intent created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  payment_intent:
+                    $ref: '#/components/schemas/PaymentIntentResponse/properties/payment_intent'
+
+    get:
+      tags: [Payment Methods]
+      summary: Get payment intent history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment intent history
+
+  /customer/payment/intents/{id}:
+    get:
+      tags: [Payment Methods]
+      summary: Get payment intent
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Payment intent details
+
+    post:
+      path: /customer/payment/intents/{id}/confirm
+      tags: [Payment Methods]
+      summary: Confirm payment intent
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                payment_method_id:
+                  type: string
+                three_ds_result:
+                  type: string
+      responses:
+        '200':
+          description: Payment confirmed
+
+    post:
+      path: /customer/payment/intents/{id}/cancel
+      tags: [Payment Methods]
+      summary: Cancel payment intent
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Payment cancelled
+
+    post:
+      path: /customer/payment/intents/{id}/refund
+      tags: [Payment Methods]
+      summary: Refund payment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefundRequest'
+      responses:
+        '200':
+          description: Refund initiated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  refund:
+                    $ref: '#/components/schemas/RefundResponse'
+
+  # ============================================
+  # SUBSCRIPTION ORDERS
+  # ============================================
+  /customer/subscription-orders:
+    get:
+      tags: [Subscription Orders]
+      summary: List subscription orders
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Subscription orders
+
+  /customer/subscription-orders/{id}:
+    get:
+      tags: [Subscription Orders]
+      summary: Get subscription order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subscription order details
+
+    post:
+      tags: [Subscription Orders]
+      summary: Create subscription order
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSubscriptionRequest'
+      responses:
+        '201':
+          description: Subscription created
+
+  /customer/subscription-orders/{id}/skip:
+    post:
+      tags: [Subscription Orders]
+      summary: Skip next order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Next order skipped
+
+    post:
+      path: /customer/subscription-orders/{id}/pause
+      tags: [Subscription Orders]
+      summary: Pause subscription
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subscription paused
+
+    post:
+      path: /customer/subscription-orders/{id}/resume
+      tags: [Subscription Orders]
+      summary: Resume subscription
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subscription resumed
+
+    post:
+      path: /customer/subscription-orders/{id}/cancel
+      tags: [Subscription Orders]
+      summary: Cancel subscription
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subscription cancelled
+
+    put:
+      tags: [Subscription Orders]
+      summary: Update subscription
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                delivery_address_id:
+                  type: integer
+                delivery_instructions:
+                  type: string
+                payment_method_id:
+                  type: integer
+                use_wallet:
+                  type: boolean
+                end_at:
+                  type: string
+                  format: date-time
+                max_orders:
+                  type: integer
+                max_skips_allowed:
+                  type: integer
+                notify_before_hours:
+                  type: integer
+                discount_percent:
+                  type: number
+                promo_code:
+                  type: string
+      responses:
+        '200':
+          description: Subscription updated
+
+  # ============================================
+  # GROUP ORDERS
+  # ============================================
+  /customer/group-orders:
+    get:
+      tags: [Group Orders]
+      summary: List group orders
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Group orders list
+
+  /customer/group-orders/{id}:
+    get:
+      tags: [Group Orders]
+      summary: Get group order details
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Group order details
+
+    post:
+      tags: [Group Orders]
+      summary: Create group order
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroupOrderRequest'
+      responses:
+        '201':
+          description: Group order created
+
+  /customer/group-orders/{id}/items:
+    post:
+      tags: [Group Orders]
+      summary: Add item to group order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddGroupOrderItemRequest'
+      responses:
+        '201':
+          description: Item added
+
+  /customer/group-orders/{id}/items/{itemId}:
+    put:
+      tags: [Group Orders]
+      summary: Update group order item
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                quantity:
+                  type: number
+                notes:
+                  type: string
+                attributes:
+                  type: object
+      responses:
+        '200':
+          description: Item updated
+
+    delete:
+      tags: [Group Orders]
+      summary: Remove item from group order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Item removed
+
+  /customer/group-orders/{id}/join:
+    post:
+      tags: [Group Orders]
+      summary: Join group order via invite
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        '200':
+          description: Joined group order
+
+  /customer/group-orders/{id}/invite:
+    post:
+      tags: [Group Orders]
+      summary: Invite participant
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupOrderInviteRequest'
+      responses:
+        '200':
+          description: Invite generated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  invite_url:
+                    type: string
+
+  /customer/group-orders/{id}/leave:
+    post:
+      tags: [Group Orders]
+      summary: Leave group order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Left group order
+
+  /customer/group-orders/{id}/submit:
+    post:
+      tags: [Group Orders]
+      summary: Submit group order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Group order submitted
+
+  /customer/group-orders/{id}/cancel:
+    post:
+      tags: [Group Orders]
+      summary: Cancel group order
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Group order cancelled
+
+  # ============================================
+  # GIFT CARDS
+  # ============================================
+  /customer/gift-cards:
+    post:
+      tags: [Gift Cards]
+      summary: Purchase gift card
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGiftCardRequest'
+      responses:
+        '201':
+          description: Gift card purchased
+
+    get:
+      tags: [Gift Cards]
+      summary: List gift cards
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Gift cards list
+
+  /customer/gift-cards/{id}:
+    get:
+      tags: [Gift Cards]
+      summary: Get gift card
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Gift card details
+
+  /customer/gift-cards/{id}/transactions:
+    get:
+      tags: [Gift Cards]
+      summary: Get gift card transactions
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: Transactions
+
+  /customer/gift-cards/designs:
+    get:
+      tags: [Gift Cards]
+      summary: Get gift card designs
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: active_only
+          in: query
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Gift card designs
+
+  /gift-cards/{code}/balance:
+    get:
+      tags: [Gift Cards]
+      summary: Check gift card balance (public)
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Gift card balance
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    $ref: '#/components/schemas/GiftCardBalanceResponse'
+
+  /customer/gift-cards/redeem:
+    post:
+      tags: [Gift Cards]
+      summary: Redeem gift card
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiftCardRedeemRequest'
+      responses:
+        '200':
+          description: Gift card redeemed
+
+  /customer/gift-cards/{id}/balance:
+    get:
+      tags: [Gift Cards]
+      summary: Get gift card balance
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Gift card balance
+
+  # ============================================
+  # SCHEDULED DELIVERY
+  # ============================================
+  /delivery/slots:
+    get:
+      tags: [Scheduled Delivery]
+      summary: Get available delivery slots
+      parameters:
+        - name: business_id
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: branch_id
+          in: query
+          schema:
+            type: integer
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Available slots by date
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/DeliverySlotAvailability'
+
+  /customer/delivery/schedule:
+    post:
+      tags: [Scheduled Delivery]
+      summary: Create scheduled delivery
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScheduledDeliveryRequest'
+      responses:
+        '201':
+          description: Scheduled delivery created
+
+  /customer/delivery/scheduled/{id}:
+    get:
+      tags: [Scheduled Delivery]
+      summary: Get scheduled delivery
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Scheduled delivery details
+
+  /customer/delivery/scheduled:
+    get:
+      tags: [Scheduled Delivery]
+      summary: List scheduled deliveries
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Scheduled deliveries
+
+  /customer/delivery/scheduled/{id}/reschedule:
+    post:
+      tags: [Scheduled Delivery]
+      summary: Reschedule delivery
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RescheduleDeliveryRequest'
+      responses:
+        '200':
+          description: Delivery rescheduled
+
+  /customer/delivery/scheduled/{id}/cancel:
+    post:
+      tags: [Scheduled Delivery]
+      summary: Cancel scheduled delivery
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+      responses:
+        '200':
+          description: Delivery cancelled
+
+  # ============================================
+  # RECOMMENDATIONS
+  # ============================================
+  /customer/recommendations:
+    get:
+      tags: [Recommendations]
+      summary: Get personalized recommendations
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: type
+          in: query
+          schema:
+            type: string
+        - name: source
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Recommendations
+
+  /customer/recommendations/by-type:
+    get:
+      tags: [Recommendations]
+      summary: Get recommendations grouped by type
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Recommendations by type
+
+  /customer/recommendations/impression:
+    post:
+      tags: [Recommendations]
+      summary: Track recommendation impressions
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [recommendation_ids]
+              properties:
+                recommendation_ids:
+                  type: array
+                  items:
+                    type: integer
+      responses:
+        '200':
+          description: Impressions tracked
+
+  /customer/recommendations/{id}/click:
+    post:
+      tags: [Recommendations]
+      summary: Track recommendation click
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Click tracked
+
+  /customer/recommendations/{id}/add-to-cart:
+    post:
+      tags: [Recommendations]
+      summary: Track recommendation add to cart
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Add to cart tracked
+
+  /customer/recommendations/{id}/purchase:
+    post:
+      tags: [Recommendations]
+      summary: Track recommendation purchase
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Purchase tracked
+
+  /customer/recommendations/stats:
+    get:
+      tags: [Recommendations]
+      summary: Get recommendation stats
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+      responses:
+        '200':
+          description: Recommendation stats
+
+  /customer/recommendations/refresh:
+    post:
+      tags: [Recommendations]
+      summary: Refresh recommendations
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                types:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '200':
+          description: Refresh triggered
+
+  # ============================================
+  # EXPERIMENTS (A/B Testing)
+  # ============================================
+  /customer/experiments/{id}/variant:
+    get:
+      tags: [Experiments]
+      summary: Get experiment variant for customer
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Variant config
+
+  /customer/experiments/active:
+    get:
+      tags: [Experiments]
+      summary: Get active experiments for customer
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Active experiments
+
+  /customer/experiments/exposure:
+    post:
+      tags: [Experiments]
+      summary: Record experiment exposure
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [experiment_id]
+              properties:
+                experiment_id:
+                  type: integer
+      responses:
+        '200':
+          description: Exposure recorded
+
+  /customer/experiments/conversion:
+    post:
+      tags: [Experiments]
+      summary: Record experiment conversion
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [experiment_id]
+              properties:
+                experiment_id:
+                  type: integer
+                revenue:
+                  type: number
+      responses:
+        '200':
+          description: Conversion recorded
+
+  # ============================================
+  # ANALYTICS
+  # ============================================
+  /customer/analytics/events:
+    post:
+      tags: [Analytics]
+      summary: Track analytics event
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsEvent'
+      responses:
+        '200':
+          description: Event tracked
+
+  /customer/analytics/events/batch:
+    post:
+      tags: [Analytics]
+      summary: Track batch events
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchAnalyticsEvent'
+      responses:
+        '200':
+          description: Events tracked
+
+  /customer/analytics/events:
+    get:
+      tags: [Analytics]
+      summary: Get event history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: event_type
+          in: query
+          schema:
+            type: string
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Event history
+
+  /customer/analytics/events/counts:
+    get:
+      tags: [Analytics]
+      summary: Get event counts by type
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Event counts
+
+  /customer/analytics/funnel:
+    get:
+      tags: [Analytics]
+      summary: Get funnel analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: steps
+          in: query
+          schema:
+            type: string
+            example: "CART_VIEW,CHECKOUT_START,CHECKOUT_COMPLETE"
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Funnel conversion rates
+
+  /customer/analytics/revenue:
+    get:
+      tags: [Analytics]
+      summary: Get revenue analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Revenue metrics
+
+  /customer/analytics/engagement:
+    get:
+      tags: [Analytics]
+      summary: Get engagement analytics
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: since
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Engagement metrics
+
+  # ============================================
+  # ADMIN ENDPOINTS
+  # ============================================
+  /admin/experiments:
+    post:
+      tags: [Admin - Experiments]
+      summary: Create experiment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExperimentResponse'
+      responses:
+        '201':
+          description: Experiment created
+
+    get:
+      tags: [Admin - Experiments]
+      summary: List experiments
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Experiments list
+
+  /admin/experiments/{id}:
+    get:
+      tags: [Admin - Experiments]
+      summary: Get experiment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Experiment details
+
+    post:
+      path: /admin/experiments/{id}/start
+      tags: [Admin - Experiments]
+      summary: Start experiment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Experiment started
+
+    post:
+      path: /admin/experiments/{id}/pause
+      tags: [Admin - Experiments]
+      summary: Pause experiment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Experiment paused
+
+    post:
+      path: /admin/experiments/{id}/resume
+      tags: [Admin - Experiments]
+      summary: Resume experiment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Experiment resumed
+
+    post:
+      path: /admin/experiments/{id}/complete
+      tags: [Admin - Experiments]
+      summary: Complete experiment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Experiment completed
+
+  /admin/experiments/{id}/assignments:
+    get:
+      tags: [Admin - Experiments]
+      summary: Get experiment assignments
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+      responses:
+        '200':
+          description: Assignments list
+
+  /admin/analytics/realtime:
+    get:
+      tags: [Admin - Analytics]
+      summary: Get real-time metrics
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Real-time metrics
+
+  /admin/segments:
+    post:
+      tags: [Admin - Segmentation]
+      summary: Create segment
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerSegmentResponse'
+      responses:
+        '201':
+          description: Segment created
+
+    put:
+      path: /admin/segments/{id}
+      tags: [Admin - Segmentation]
+      summary: Update segment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerSegmentResponse'
+      responses:
+        '200':
+          description: Segment updated
+
+    delete:
+      path: /admin/segments/{id}
+      tags: [Admin - Segmentation]
+      summary: Delete segment
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Segment deleted
+
+    post:
+      path: /admin/segments/{id}/compute
+      tags: [Admin - Segmentation]
+      summary: Compute segment members
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Member count computed
+
+  /admin/reports:
+    post:
+      tags: [Admin - Reports]
+      summary: Create report
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportResponse'
+      responses:
+        '201':
+          description: Report created
+
+    get:
+      tags: [Admin - Reports]
+      summary: List reports
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Reports list
+
+  /admin/reports/{id}:
+    get:
+      tags: [Admin - Reports]
+      summary: Get report
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Report details
+
+    post:
+      path: /admin/reports/{id}/run
+      tags: [Admin - Reports]
+      summary: Run report
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Report generation started
+
+  /admin/delivery/slots:
+    post:
+      tags: [Admin - Delivery]
+      summary: Create delivery time slot
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryTimeSlotResponse'
+      responses:
+        '201':
+          description: Time slot created
+
+    put:
+      path: /admin/delivery/slots/{id}
+      tags: [Admin - Delivery]
+      summary: Update delivery time slot
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+                start_time:
+                  type: string
+                end_time:
+                  type: string
+                days_of_week:
+                  type: array
+                  items:
+                    type: integer
+                max_orders_per_slot:
+                  type: integer
+                delivery_fee:
+                  type: number
+                min_order_amount:
+                  type: number
+                free_delivery_from:
+                  type: number
+                order_types:
+                  type: array
+                  items:
+                    type: string
+                min_lead_time_minutes:
+                  type: integer
+                max_advance_days:
+                  type: integer
+                is_active:
+                  type: boolean
+                is_default:
+                  type: boolean
+                sort_order:
+                  type: integer
+                metadata:
+                  type: object
+      responses:
+        '200':
+          description: Time slot updated
+
+    delete:
+      path: /admin/delivery/slots/{id}
+      tags: [Admin - Delivery]
+      summary: Delete delivery time slot
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Time slot deleted

@@ -1,0 +1,277 @@
+# Prometheus Alerting Rules for Caravan Customer API
+# Apply with: kubectl apply -f customer_api_alerts.yml
+
+groups:
+  - name: customer-api.rules
+    interval: 30s
+    rules:
+      # Availability Alerts
+      - alert: CustomerAPIServiceDown
+        expr: |
+          up{job="customer-api",namespace="caravan-production"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: customer-platform
+        annotations:
+          summary: "Customer API service is down"
+          description: "Customer API has been down for more than 1 minute"
+          runbook_url: "https://wiki.caravan.tm/runbooks/customer-api-down"
+
+      - alert: CustomerAPIHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production",status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+          team: customer-platform
+        annotations:
+          summary: "Customer API high error rate"
+          description: "Error rate is above 5% for more than 2 minutes"
+          runbook_url: "https://wiki.caravan.tm/runbooks/customer-api-high-errors"
+
+      - alert: CustomerAPIElevatedErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production",status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production"}[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+          team: customer-platform
+        annotations:
+          summary: "Customer API elevated error rate"
+          description: "Error rate is above 1% for more than 5 minutes"
+
+      # Latency Alerts
+      - alert: CustomerAPIHighLatencyP99
+        expr: |
+          histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job="customer-api",namespace="caravan-production"}[5m])) by (le)) > 1
+        for: 3m
+        labels:
+          severity: warning
+          team: customer-platform
+        annotations:
+          summary: "Customer API high P99 latency"
+          description: "P99 latency is above 1 second for more than 3 minutes"
+
+      - alert: CustomerAPIHighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket{job="customer-api",namespace="caravan-production"}[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          team: customer-platform
+        annotations:
+          summary: "Customer API high P95 latency"
+          description: "P95 latency is above 500ms for more than 5 minutes"
+
+      # Throughput Alerts
+      - alert: CustomerAPILowThroughput
+        expr: |
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production"}[5m])) < 10
+        for: 10m
+        labels:
+          severity: warning
+          team: customer-platform
+        annotations:
+          summary: "Customer API low throughput"
+          description: "Request rate dropped below 10 req/s for more than 10 minutes"
+
+      - alert: CustomerAPITrafficSpike
+        expr: |
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production"}[5m])) > 5000
+        for: 2m
+        labels:
+          severity: info
+          team: customer-platform
+        annotations:
+          summary: "Customer API traffic spike detected"
+          description: "Request rate exceeded 5000 req/s - possible DDoS or viral event"
+
+      # Database Alerts
+      - alert: CustomerAPIDatabaseConnectionsHigh
+        expr: |
+          pg_stat_database_numbackends{datname="caravan",job="postgresql"} > 80
+        for: 5m
+        labels:
+          severity: warning
+          team: database
+        annotations:
+          summary: "Database connections high"
+          description: "PostgreSQL connections above 80 for Customer API database"
+
+      - alert: CustomerAPIDatabaseConnectionExhausted
+        expr: |
+          pg_stat_database_numbackends{datname="caravan",job="postgresql"} > 95
+        for: 1m
+        labels:
+          severity: critical
+          team: database
+        annotations:
+          summary: "Database connections near exhaustion"
+          description: "PostgreSQL connections above 95 - near max_connections limit"
+
+      - alert: CustomerAPIDatabaseSlowQueries
+        expr: |
+          rate(pg_stat_statements_total_time_ms_sum{datname="caravan",job="postgresql"}[5m])
+          /
+          rate(pg_stat_statements_calls_total{datname="caravan",job="postgresql"}[5m]) > 1000
+        for: 5m
+        labels:
+          severity: warning
+          team: database
+        annotations:
+          summary: "Database slow queries detected"
+          description: "Average query time exceeds 1 second"
+
+      # Redis Alerts
+      - alert: CustomerAPIRedisMemoryHigh
+        expr: |
+          redis_memory_used_bytes{job="redis",namespace="caravan-production"}
+          /
+          redis_memory_max_bytes{job="redis",namespace="caravan-production"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Redis memory usage high"
+          description: "Redis memory usage above 85%"
+
+      - alert: CustomerAPIRedisMemoryCritical
+        expr: |
+          redis_memory_used_bytes{job="redis",namespace="caravan-production"}
+          /
+          redis_memory_max_bytes{job="redis",namespace="caravan-production"} > 0.95
+        for: 2m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Redis memory critical"
+          description: "Redis memory usage above 95% - risk of OOM"
+
+      - alert: CustomerAPIRedisLowHitRate
+        expr: |
+          (
+            sum(rate(redis_keyspace_hits_total{job="redis",namespace="caravan-production"}[5m]))
+            /
+            sum(rate(redis_keyspace_hits_total{job="redis",namespace="caravan-production"}[5m]) + rate(redis_keyspace_misses_total{job="redis",namespace="caravan-production"}[5m]))
+          ) < 0.85
+        for: 10m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Redis cache hit rate low"
+          description: "Cache hit rate below 85% - cache may be ineffective"
+
+      # Business Metrics Alerts
+      - alert: CustomerAPIOrderCreationFailed
+        expr: |
+          sum(rate(customer_orders_created_total{job="customer-api",status="failed"}[5m]))
+          /
+          sum(rate(customer_orders_created_total{job="customer-api"}[5m])) > 0.1
+        for: 3m
+        labels:
+          severity: critical
+          team: customer-platform
+        annotations:
+          summary: "Order creation failure rate high"
+          description: "More than 10% of order creations are failing"
+
+      - alert: CustomerAPIPaymentFailureRateHigh
+        expr: |
+          sum(rate(customer_payments_total{job="customer-api",status="failed"}[5m]))
+          /
+          sum(rate(customer_payments_total{job="customer-api"}[5m])) > 0.15
+        for: 2m
+        labels:
+          severity: critical
+          team: payments
+        annotations:
+          summary: "Payment failure rate high"
+          description: "Payment failure rate above 15%"
+
+      - alert: CustomerAPICartAbandonmentHigh
+        expr: |
+          sum(rate(customer_cart_abandoned_total{job="customer-api"}[5m]))
+          /
+          sum(rate(customer_cart_created_total{job="customer-api"}[5m])) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+          team: customer-platform
+        annotations:
+          summary: "Cart abandonment rate high"
+          description: "Cart abandonment rate above 80%"
+
+      # Resource Alerts
+      - alert: CustomerAPIHighCPUUsage
+        expr: |
+          sum(rate(container_cpu_usage_seconds_total{job="customer-api",namespace="caravan-production",container="customer-api"}[5m])) by (pod)
+          /
+          sum(container_spec_cpu_quota{job="customer-api",namespace="caravan-production",container="customer-api"} / container_spec_cpu_period{job="customer-api",namespace="caravan-production",container="customer-api"}) by (pod) > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Customer API high CPU usage"
+          description: "CPU usage above 85% for more than 5 minutes"
+
+      - alert: CustomerAPIHighMemoryUsage
+        expr: |
+          container_memory_working_set_bytes{job="customer-api",namespace="caravan-production",container="customer-api"}
+          /
+          container_spec_memory_limit_bytes{job="customer-api",namespace="caravan-production",container="customer-api"} > 0.85
+        for: 5m
+        labels:
+          severity: warning
+          team: infrastructure
+        annotations:
+          summary: "Customer API high memory usage"
+          description: "Memory usage above 85% of limit"
+
+      - alert: CustomerAPIPodRestarting
+        expr: |
+          increase(kube_pod_container_status_restarts_total{job="customer-api",namespace="caravan-production",container="customer-api"}[15m]) > 3
+        for: 5m
+        labels:
+          severity: critical
+          team: infrastructure
+        annotations:
+          summary: "Customer API pod restarting frequently"
+          description: "Pod restarted more than 3 times in 15 minutes"
+
+      # SLA Alerts
+      - alert: CustomerAPISLAViolation
+        expr: |
+          (
+            sum(rate(http_request_duration_seconds_bucket{job="customer-api",namespace="caravan-production",le="1"}[5m]))
+            /
+            sum(rate(http_request_duration_seconds_count{job="customer-api",namespace="caravan-production"}[5m]))
+          ) < 0.99
+        for: 5m
+        labels:
+          severity: critical
+          team: customer-platform
+        annotations:
+          summary: "Customer API SLA violation - latency"
+          description: "Less than 99% of requests completed within 1 second (SLA target)"
+
+      - alert: CustomerAPIAvailabilitySLAViolation
+        expr: |
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production",status=~"2..|3.."}[5m]))
+          /
+          sum(rate(http_requests_total{job="customer-api",namespace="caravan-production"}[5m])) < 0.999
+        for: 5m
+        labels:
+          severity: critical
+          team: customer-platform
+        annotations:
+          summary: "Customer API SLA violation - availability"
+          description: "Availability below 99.9% (SLA target)"
