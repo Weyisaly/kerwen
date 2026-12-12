@@ -53,8 +53,8 @@ type VendorDocument struct {
 	VerificationStatus VendorDocumentVerificationStatus `json:"-" form:"-" gorm:"-"`
 	VerifiedBy         *uint                            `json:"verified_by,omitempty" gorm:"index"` // admin user id
 	VerifiedAt         *time.Time                       `json:"verified_at,omitempty" form:"-"`
-	VerificationNote   string                           `json:"verification_note,omitempty" form:"-" gorm:"-"`
-	RejectionReason    string                           `json:"rejection_reason,omitempty" form:"-" gorm:"-"`
+	VerificationNote   string                           `json:"verification_note,omitempty" form:"-" gorm:"size:500"`
+	RejectionReason    string                           `json:"rejection_reason,omitempty" form:"-" gorm:"size:500"`
 }
 
 func (d *VendorDocument) BeforeCreate(tx *gorm.DB) error {

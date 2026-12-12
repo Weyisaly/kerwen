@@ -3585,6 +3585,117 @@ paths:
                     type: string
                     example: "caravan-customer-api"
 
+  /products:
+    get:
+      tags: [Catalog]
+      summary: List public products with advanced filters
+      description: >-
+        Returns sellable products belonging to active businesses. Filters can be combined.
+        A category matches both the product primary category and additional categories.
+      security: []
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: search
+          in: query
+          description: Case-insensitive search across product name, description, SKU, barcode, and model
+          schema: { type: string }
+        - name: q
+          in: query
+          description: Alias for search
+          schema: { type: string }
+        - name: business_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: business_type_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: business_category_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: currency_code
+          in: query
+          schema: { type: string, minLength: 3, maxLength: 3 }
+        - name: category_id
+          in: query
+          description: Matches primary and additional product categories
+          schema: { type: integer, minimum: 1 }
+        - name: brand_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: product_type_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: city_id
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: min_price
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: max_price
+          in: query
+          schema: { type: number, minimum: 0 }
+        - name: min_rating
+          in: query
+          schema: { type: number, minimum: 0, maximum: 5 }
+        - name: max_rating
+          in: query
+          schema: { type: number, minimum: 0, maximum: 5 }
+        - name: is_featured
+          in: query
+          schema: { type: boolean }
+        - name: is_b2b
+          in: query
+          schema: { type: boolean }
+        - name: requires_prescription
+          in: query
+          schema: { type: boolean }
+        - name: discounted
+          in: query
+          description: Filter by currently active discount
+          schema: { type: boolean }
+        - name: attributes
+          in: query
+          description: JSON object of product attributes; matches contained key/value pairs
+          schema: { type: string, example: '{"color":"red","size":"M"}' }
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [name, price, base_price, rating, sales, sale_count, views, created_at, discount]
+            default: rating
+        - name: order
+          in: query
+          schema: { type: string, enum: [asc, desc], default: desc }
+      responses:
+        '200':
+          description: Paginated public product results
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductListItem'
+                  meta:
+                    type: object
+                    properties:
+                      page: { type: integer }
+                      limit: { type: integer }
+                      total: { type: integer }
+                      total_pages: { type: integer }
+                      sort: { type: string }
+                      order: { type: string }
+        '400':
+          description: Invalid filter, pagination, or sort parameter
+        '500':
+          description: Internal server error
   /ws/tracking:
     get:
       tags: [WebSocket]
@@ -6662,3 +6773,4 @@ paths:
       responses:
         '200':
           description: Time slot deleted
+

@@ -83,6 +83,12 @@ func VendorAPIKeyCreate(c *gin.Context) {
 			}
 		}
 	}
+	if len(scopes) == 0 {
+		scopes = []string{
+			"business.read", "catalog.read", "branches.read", "products.read",
+			"cart.read", "cart.write", "orders.read", "orders.write",
+		}
+	}
 
 	key := users.APIKey{
 		BusinessID: businessID,

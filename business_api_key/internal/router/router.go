@@ -40,20 +40,42 @@ func Setup() *gin.Engine {
 
 		group.GET("/public/terms-and-conditions/:audience/html", handlers.PublicRenderTermsHTML)
 
-		// Customer + Business API Key scoped routes
-		scoped := group.Group("")
-		scoped.Use(middleware.RequireAuth(), middleware.RequireCustomer(), middleware.RequireBusinessAPIKey())
+		// Business API key only: public business storefront data.
+		apiKeyScoped := group.Group("")
+		apiKeyScoped.Use(middleware.RequireBusinessAPIKey())
 		{
-			scoped.GET("/business", middleware.RequireAPIKeyScope("business.read"), handlers.GetScopedBusiness)
-			scoped.GET("/categories", middleware.RequireAPIKeyScope("catalog.read"), handlers.ListScopedCategories)
-			scoped.GET("/branches", middleware.RequireAPIKeyScope("branches.read", "business.read"), handlers.ListScopedBranches)
-			scoped.GET("/branches/:id", middleware.RequireAPIKeyScope("branches.read", "business.read"), handlers.GetScopedBranch)
-			scoped.GET("/products", middleware.RequireAPIKeyScope("products.read"), handlers.ListScopedProducts)
-			scoped.GET("/products/:id", middleware.RequireAPIKeyScope("products.read"), handlers.GetScopedProduct)
-			scoped.GET("/orders", middleware.RequireAPIKeyScope("orders.read"), handlers.ListScopedOrders)
-			scoped.GET("/orders/:id", middleware.RequireAPIKeyScope("orders.read"), handlers.GetScopedOrder)
-			scoped.POST("/orders/quote", middleware.RequireAPIKeyScope("orders.read", "orders.write", "orders.create"), handlers.QuoteScopedOrder)
-			scoped.POST("/orders", middleware.RequireAPIKeyScope("orders.write", "orders.create"), handlers.CreateScopedOrder)
+			apiKeyScoped.GET("/business", middleware.RequireAPIKeyScope("business.read"), handlers.GetScopedBusiness)
+			apiKeyScoped.GET("/categories", middleware.RequireAPIKeyScope("catalog.read"), handlers.ListScopedCategories)
+			apiKeyScoped.GET("/categories/:id/products", middleware.RequireAPIKeyScope("products.read"), handlers.ListStorefrontCategoryProducts)
+			apiKeyScoped.GET("/branches", middleware.RequireAPIKeyScope("branches.read", "business.read"), handlers.ListScopedBranches)
+			apiKeyScoped.GET("/branches/:id", middleware.RequireAPIKeyScope("branches.read", "business.read"), handlers.GetScopedBranch)
+			apiKeyScoped.GET("/products", middleware.RequireAPIKeyScope("products.read"), handlers.ListStorefrontProducts)
+			apiKeyScoped.GET("/search", middleware.RequireAPIKeyScope("products.read"), handlers.SearchStorefrontProducts)
+			apiKeyScoped.GET("/search/suggestions", middleware.RequireAPIKeyScope("products.read"), handlers.SuggestStorefrontProducts)
+			apiKeyScoped.GET("/featured", middleware.RequireAPIKeyScope("products.read"), handlers.ListStorefrontFeaturedProducts)
+			apiKeyScoped.GET("/trending", middleware.RequireAPIKeyScope("products.read"), handlers.ListStorefrontTrendingProducts)
+			apiKeyScoped.GET("/products/:id", middleware.RequireAPIKeyScope("products.read"), handlers.GetStorefrontProduct)
+		}
+
+		// Customer-owned data and commerce operations require the customer's access token too.
+		customerScoped := group.Group("")
+		customerScoped.Use(middleware.RequireAuth(), middleware.RequireCustomer(), middleware.RequireBusinessAPIKey())
+		{
+			customerScoped.GET("/cart", middleware.RequireAPIKeyScope("cart.read", "cart.write"), handlers.GetStorefrontCart)
+			customerScoped.GET("/cart/count", middleware.RequireAPIKeyScope("cart.read", "cart.write"), handlers.GetStorefrontCartCount)
+			customerScoped.POST("/cart", middleware.RequireAPIKeyScope("cart.write"), handlers.AddStorefrontCartItem)
+			customerScoped.PUT("/cart/items/:id", middleware.RequireAPIKeyScope("cart.write"), handlers.UpdateStorefrontCartItem)
+			customerScoped.DELETE("/cart/items/:id", middleware.RequireAPIKeyScope("cart.write"), handlers.RemoveStorefrontCartItem)
+			customerScoped.DELETE("/cart", middleware.RequireAPIKeyScope("cart.write"), handlers.ClearStorefrontCart)
+			customerScoped.POST("/cart/validate", middleware.RequireAPIKeyScope("cart.read", "cart.write"), handlers.ValidateStorefrontCart)
+			customerScoped.GET("/orders", middleware.RequireAPIKeyScope("orders.read"), handlers.ListScopedOrders)
+			customerScoped.GET("/orders/active", middleware.RequireAPIKeyScope("orders.read"), handlers.ListActiveStorefrontOrders)
+			customerScoped.GET("/orders/:id", middleware.RequireAPIKeyScope("orders.read"), handlers.GetScopedOrder)
+			customerScoped.GET("/orders/:id/timeline", middleware.RequireAPIKeyScope("orders.read"), handlers.GetStorefrontOrderTimeline)
+			customerScoped.POST("/orders/:id/cancel", middleware.RequireAPIKeyScope("orders.write", "orders.create"), handlers.CancelStorefrontOrder)
+			customerScoped.GET("/tracking/:id", middleware.RequireAPIKeyScope("orders.read"), handlers.GetStorefrontOrderTracking)
+			customerScoped.POST("/orders/quote", middleware.RequireAPIKeyScope("orders.read", "orders.write", "orders.create"), handlers.QuoteScopedOrder)
+			customerScoped.POST("/orders", middleware.RequireAPIKeyScope("orders.write", "orders.create"), handlers.CreateScopedOrder)
 		}
 
 	}

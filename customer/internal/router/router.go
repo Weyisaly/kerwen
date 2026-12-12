@@ -55,6 +55,7 @@ func Setup() *gin.Engine {
 		group.GET("/businesses", handlers.ListBusinesses)
 		group.GET("/businesses/:id", handlers.GetBusiness)
 		group.GET("/businesses/:id/products", handlers.ListBusinessProducts)
+		group.GET("/products", handlers.ListPublicProducts)
 		group.GET("/products/:id", handlers.GetProduct)
 		group.GET("/search", handlers.SearchProducts)
 		group.GET("/search/suggestions", handlers.GetSearchSuggestions)
