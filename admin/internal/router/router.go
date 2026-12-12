@@ -116,6 +116,8 @@ func Setup() *gin.Engine {
 			admin.GET("/delivery-agents", middleware.RequireAdminPermission("users.read"), handlers.ListDeliveryAgents)
 			admin.GET("/user-addresses", middleware.RequireAdminPermission("users.read"), handlers.ListUserAddresses)
 			admin.GET("/customer-devices", middleware.RequireAdminPermission("users.read"), handlers.ListCustomerDevices)
+			admin.GET("/family-members", middleware.RequireAdminPermission("users.read"), handlers.ListFamilyMembers)
+			admin.GET("/shared-addresses", middleware.RequireAdminPermission("users.read"), handlers.ListSharedAddresses)
 			admin.GET("/employee-shifts", middleware.RequireAdminPermission("users.read"), handlers.ListEmployeeShifts)
 			admin.GET("/employee-breaks", middleware.RequireAdminPermission("users.read"), handlers.ListEmployeeBreaks)
 			admin.GET("/employee-devices", middleware.RequireAdminPermission("users.read"), handlers.ListEmployeeDevices)
