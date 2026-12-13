@@ -354,7 +354,7 @@ func VendorStockTurnover(c *gin.Context) {
 }
 
 // VendorExpiringProducts returns perishable products expiring soon.
-func VendorExpiringProducts(c *gin.Context) {
+func VendorExpiringProductsReport(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	daysThreshold := 7
@@ -429,7 +429,7 @@ func VendorExpiringProducts(c *gin.Context) {
 }
 
 // VendorReorderNeeded returns products at or below reorder point.
-func VendorReorderNeeded(c *gin.Context) {
+func VendorReorderNeededReport(c *gin.Context) {
 	businessID := middleware.GetBusinessID(c)
 
 	type reorderRow struct {
@@ -451,17 +451,17 @@ func VendorReorderNeeded(c *gin.Context) {
 		       p.sku AS sku,
 		       pc.name AS category,
 		       p.stock_quantity AS stock_qty,
-		       p.reorder_point,
-		       p.reorder_qty,
+		       p.min_stock_alert AS reorder_point,
+		       GREATEST(p.min_stock_alert * 2 - p.stock_quantity, p.min_stock_alert) AS reorder_qty,
 		       COALESCE(p.cost_price, 0) AS cost_price
 		FROM products p
 		LEFT JOIN product_categories pc ON pc.id = p.category_id
-		WHERE p.business_id = ? 
-		  AND p.reorder_point > 0 
-		  AND p.stock_quantity <= p.reorder_point
-		  AND p.deleted_at IS NULL 
+		WHERE p.business_id = ?
+		  AND p.min_stock_alert > 0
+		  AND p.stock_quantity <= p.min_stock_alert
+		  AND p.deleted_at IS NULL
 		  AND p.is_active = true
-		ORDER BY (p.stock_quantity / NULLIF(p.reorder_point, 0)) ASC
+		ORDER BY (p.stock_quantity / NULLIF(p.min_stock_alert, 0)) ASC
 	`, businessID).Rows()
 	if err != nil {
 		utils.InternalError(c, err)

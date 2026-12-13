@@ -1,18 +1,14 @@
 package delivery
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
 	"fmt"
-	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
 
@@ -319,14 +315,13 @@ func (s *DeliveryIntegrationService) CalculateIntegratedPrice(req map[string]int
 	weightKg := getFloat64(req, "weight_kg")
 	distanceKm := getFloat64(req, "distance_km")
 	zoneID := getUintPtr(req, "zone_id")
-	driverID := getUintPtr(req, "driver_id")
 	vehicleID := getUintPtr(req, "vehicle_id")
 	customerID := getUintPtr(req, "customer_id")
 
 	// Get applicable pricing rules
 	var rules []logistics.LogisticsPricingRule
 	now := time.Now()
-	database.DB.Where("business_id = ? AND status = ? AND (valid_from IS NULL OR valid_from <= ?) AND (valid_to IS NULL OR valid_to >= ?)",
+	s.DB.Where("business_id = ? AND status = ? AND (valid_from IS NULL OR valid_from <= ?) AND (valid_to IS NULL OR valid_to >= ?)",
 		getUint(req, "business_id"), logistics.PricingRuleStatusActive, now, now).
 		Order("priority DESC, created_at ASC").
 		Find(&rules)
@@ -344,7 +339,7 @@ func (s *DeliveryIntegrationService) CalculateIntegratedPrice(req map[string]int
 	var customer *users.Customer
 	if customerID != nil {
 		var c users.Customer
-		if database.DB.First(&c, *customerID).Error == nil {
+		if s.DB.First(&c, *customerID).Error == nil {
 			customer = &c
 		}
 	}
@@ -352,7 +347,7 @@ func (s *DeliveryIntegrationService) CalculateIntegratedPrice(req map[string]int
 	var vehicle *logistics.LogisticsVehicle
 	if vehicleID != nil {
 		var v logistics.LogisticsVehicle
-		if database.DB.First(&v, *vehicleID).Error == nil {
+		if s.DB.First(&v, *vehicleID).Error == nil {
 			vehicle = &v
 		}
 	}
@@ -379,7 +374,7 @@ func (s *DeliveryIntegrationService) CalculateIntegratedPrice(req map[string]int
 	// Also check logistics business rates
 	if logisticsBusinessID := getUintPtr(req, "logistics_business_id"); logisticsBusinessID != nil {
 		var rate delivery.DeliveryRate
-		if database.DB.Where("business_id = ? AND is_active = ?", *logisticsBusinessID, true).First(&rate).Error == nil {
+		if s.DB.Where("business_id = ? AND is_active = ?", *logisticsBusinessID, true).First(&rate).Error == nil {
 			// Apply logistics business rate
 			// This is simplified - in production, use the rate engine
 			if rate.BasePrice > 0 {
@@ -447,7 +442,7 @@ func getUint(m map[string]interface{}, key string) uint {
 }
 
 func getUintPtr(m map[string]interface{}, key string) *uint {
-	if v, ok := m[key]; ok {
+	if _, ok := m[key]; ok {
 		u := getUint(m, key)
 		if u > 0 {
 			return &u

@@ -1,12 +1,8 @@
 package delivery
 
 import (
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
+	"caravan/shared/pkg/models/delivery"
 	"time"
-
-	"gorm.io/datatypes"
 )
 
 // ==================== UNIFIED DELIVERY DTOs ====================
@@ -114,6 +110,8 @@ type DriverInfo struct {
 type Location struct {
 	Latitude  float64   `json:"latitude"`
 	Longitude float64   `json:"longitude"`
+	Address   string    `json:"address,omitempty"`
+	Accuracy  float64   `json:"accuracy,omitempty"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
@@ -184,14 +182,6 @@ type DeliveryStatusEvent struct {
 	Location   *Location              `json:"location,omitempty"`
 	Timestamp  time.Time              `json:"timestamp"`
 	Metadata   map[string]interface{} `json:"metadata,omitempty"`
-}
-
-// Location represents a geographic location
-type Location struct {
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Address   string  `json:"address,omitempty"`
-	Accuracy  float64 `json:"accuracy,omitempty"`
 }
 
 // ==================== PROOF OF DELIVERY DTOs ====================

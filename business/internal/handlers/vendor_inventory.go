@@ -150,7 +150,7 @@ func VendorExpiringProducts(c *gin.Context) {
 
 	daysThreshold := 7
 	if raw := strings.TrimSpace(c.Query("days")); raw != "" {
-		if v, err := parseInt(raw); err == nil && v > 0 && v <= 30 {
+		if v, err := parseInventoryInt(raw); err == nil && v > 0 && v <= 30 {
 			daysThreshold = v
 		}
 	}
@@ -166,7 +166,7 @@ func VendorExpiringProducts(c *gin.Context) {
 
 	var items []expiringItem
 	err := database.DB.Raw(`
-		SELECT p.*, 
+		SELECT p.*,
 		       EXTRACT(DAY FROM (p.expiry_date - ?))::int AS days_left,
 		       (p.stock_quantity * p.base_price) AS value_at_risk
 		FROM products p
@@ -204,15 +204,15 @@ func VendorReorderNeeded(c *gin.Context) {
 	var items []reorderItem
 	err := database.DB.Raw(`
 		SELECT p.*, 
-		       COALESCE(p.reorder_qty, GREATEST(p.reorder_point * 2, 10)) AS suggested_qty,
-		       (COALESCE(p.reorder_qty, GREATEST(p.reorder_point * 2, 10)) * COALESCE(p.cost_price, 0)) AS estimated_cost
+		       GREATEST(p.min_stock_alert * 2 - p.stock_quantity, p.min_stock_alert) AS suggested_qty,
+		       (GREATEST(p.min_stock_alert * 2 - p.stock_quantity, p.min_stock_alert) * COALESCE(p.cost_price, 0)) AS estimated_cost
 		FROM products p
-		WHERE p.business_id = ? 
-		  AND p.reorder_point > 0 
-		  AND p.stock_quantity <= p.reorder_point
-		  AND p.deleted_at IS NULL 
+		WHERE p.business_id = ?
+		  AND p.min_stock_alert > 0
+		  AND p.stock_quantity <= p.min_stock_alert
+		  AND p.deleted_at IS NULL
 		  AND p.is_active = true
-		ORDER BY (p.stock_quantity / NULLIF(p.reorder_point, 0)) ASC
+		ORDER BY (p.stock_quantity / NULLIF(p.min_stock_alert, 0)) ASC
 	`, businessID).Scan(&items).Error
 	if err != nil {
 		utils.InternalError(c, err)
@@ -225,7 +225,7 @@ func VendorReorderNeeded(c *gin.Context) {
 	})
 }
 
-func parseInt(s string) (int, error) {
+func parseInventoryInt(s string) (int, error) {
 	var n int
 	for _, ch := range s {
 		if ch < '0' || ch > '9' {

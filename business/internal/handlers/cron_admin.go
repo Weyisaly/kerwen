@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"caravan/internal/cron"
+	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -19,34 +21,55 @@ type CronJobStatus struct {
 
 // AdminCronList returns status of all cron jobs (admin only).
 func AdminCronList(c *gin.Context) {
-	// In a real implementation, this would call cron.Manager.GetStatus()
-	// For now, return a placeholder response
-	c.JSON(http.StatusOK, gin.H{
-		"message": "cron status endpoint - implement with actual cron manager",
-		"data":    []CronJobStatus{},
-	})
+	manager := cron.DefaultManager
+	if manager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "cron manager is unavailable"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"data": manager.GetStatus()})
 }
 
 // AdminCronEnable enables a cron job (admin only).
 func AdminCronEnable(c *gin.Context) {
-	name := c.Param("name")
-	c.JSON(http.StatusOK, gin.H{
-		"message": "cron job " + name + " enabled",
-	})
+	setCronEnabled(c, true)
 }
 
 // AdminCronDisable disables a cron job (admin only).
 func AdminCronDisable(c *gin.Context) {
-	name := c.Param("name")
-	c.JSON(http.StatusOK, gin.H{
-		"message": "cron job " + name + " disabled",
-	})
+	setCronEnabled(c, false)
 }
 
 // AdminCronRun triggers a cron job manually (admin only).
 func AdminCronRun(c *gin.Context) {
 	name := c.Param("name")
-	c.JSON(http.StatusOK, gin.H{
-		"message": "cron job " + name + " triggered",
-	})
+	if cron.DefaultManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "cron manager is unavailable"})
+		return
+	}
+	if err := cron.DefaultManager.RunNow(name); err != nil {
+		if errors.Is(err, cron.ErrJobNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "cron job not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "cron job failed", "details": err.Error()})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "cron job completed", "name": name})
+}
+
+func setCronEnabled(c *gin.Context, enabled bool) {
+	if cron.DefaultManager == nil {
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "cron manager is unavailable"})
+		return
+	}
+	name := c.Param("name")
+	if err := cron.DefaultManager.SetEnabled(name, enabled); err != nil {
+		if errors.Is(err, cron.ErrJobNotFound) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "cron job not found"})
+			return
+		}
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "unable to update cron job"})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": "cron job state updated", "name": name, "enabled": enabled})
 }

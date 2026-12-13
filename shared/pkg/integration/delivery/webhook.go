@@ -1,11 +1,14 @@
 package delivery
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -70,6 +73,13 @@ const (
 	EventPricingRuleApplied  = "PRICING_RULE_APPLIED"
 )
 
+func callBusinessID(call *delivery.DeliveryCall) uint {
+	if call == nil || call.BusinessID == nil {
+		return 0
+	}
+	return *call.BusinessID
+}
+
 // AllEventTypes returns all supported event types
 func AllEventTypes() []string {
 	return []string{
@@ -115,8 +125,9 @@ func (p *EventPublisher) PublishEvent(event WebhookEvent) error {
 	eventSubscriptions := make([]WebhookSubscription, 0)
 	for _, sub := range subscriptions {
 		events := sub.Events.Data()
-		if events == nil {
-			continue // No events specified = all events
+		if len(events) == 0 {
+			eventSubscriptions = append(eventSubscriptions, sub)
+			continue
 		}
 		for _, e := range events {
 			if e == event.EventType || e == "*" {
@@ -162,9 +173,9 @@ func (p *EventPublisher) deliverWebhook(sub WebhookSubscription, payload []byte,
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Webhook-Event", event.EventType)
 		req.Header.Set("X-Webhook-Timestamp", event.Timestamp.Format(time.RFC3339))
-		req.Header.Set("X-Webhook-Signature", utils.GenerateHMAC(string(payload), sub.Secret))
+		req.Header.Set("X-Webhook-Signature", webhookSignature(payload, sub.Secret))
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := client.Do(req)
 		if err != nil {
 			if attempt == maxRetries {
 				p.recordFailure(sub.ID, fmt.Sprintf("After %d retries: %v", maxRetries, err))
@@ -189,6 +200,12 @@ func (p *EventPublisher) deliverWebhook(sub WebhookSubscription, payload []byte,
 			p.recordFailure(sub.ID, fmt.Sprintf("HTTP %d after %d retries", resp.StatusCode, maxRetries))
 		}
 	}
+}
+
+func webhookSignature(payload []byte, secret string) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	_, _ = mac.Write(payload)
+	return "sha256=" + hex.EncodeToString(mac.Sum(nil))
 }
 
 // recordFailure records a webhook delivery failure
@@ -223,7 +240,7 @@ type WebhookCreateRequest struct {
 
 // CreateWebhook creates a new webhook subscription
 func (h *WebhookHandler) CreateWebhook(c *gin.Context) {
-	businessID := utils.GetBusinessID(c)
+	businessID := middleware.GetBusinessID(c)
 	if businessID == 0 {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "business not authenticated"})
 		return
@@ -253,12 +270,12 @@ func (h *WebhookHandler) CreateWebhook(c *gin.Context) {
 	subscription := WebhookSubscription{
 		BusinessID: businessID,
 		URL:        req.URL,
-		Events:     req.Events,
+		Events:     datatypes.NewJSONType(req.Events),
 		Secret:     req.Secret,
 		IsActive:   true,
 	}
 
-	if err := database.DB.Create(&subscription).Error; err != nil {
+	if err := h.Publisher.DB.Create(&subscription).Error; err != nil {
 		utils.InternalError(c, err)
 		return
 	}
@@ -268,10 +285,10 @@ func (h *WebhookHandler) CreateWebhook(c *gin.Context) {
 
 // GetWebhooks returns all webhooks for a business
 func (h *WebhookHandler) GetWebhooks(c *gin.Context) {
-	businessID := utils.GetBusinessID(c)
+	businessID := middleware.GetBusinessID(c)
 
 	var subscriptions []WebhookSubscription
-	if err := database.DB.Where("business_id = ?", businessID).Order("created_at DESC").Find(&subscriptions).Error; err != nil {
+	if err := h.Publisher.DB.Where("business_id = ?", businessID).Order("created_at DESC").Find(&subscriptions).Error; err != nil {
 		utils.InternalError(c, err)
 		return
 	}
@@ -288,10 +305,10 @@ func (h *WebhookHandler) GetWebhooks(c *gin.Context) {
 
 // UpdateWebhook updates a webhook subscription
 func (h *WebhookHandler) UpdateWebhook(c *gin.Context) {
-	businessID := utils.GetBusinessID(c)
+	businessID := middleware.GetBusinessID(c)
 
 	var sub WebhookSubscription
-	if err := database.DB.Where("business_id = ? AND id = ?", businessID, c.Param("id")).First(&sub).Error; err != nil {
+	if err := h.Publisher.DB.Where("business_id = ? AND id = ?", businessID, c.Param("id")).First(&sub).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "webhook not found"})
 		return
 	}
@@ -312,7 +329,7 @@ func (h *WebhookHandler) UpdateWebhook(c *gin.Context) {
 		updates["url"] = *req.URL
 	}
 	if req.Events != nil {
-		updates["events"] = *req.Events
+		updates["events"] = datatypes.NewJSONType(*req.Events)
 	}
 	if req.Secret != nil {
 		updates["secret"] = *req.Secret
@@ -322,7 +339,7 @@ func (h *WebhookHandler) UpdateWebhook(c *gin.Context) {
 	}
 
 	if len(updates) > 0 {
-		if err := database.DB.Model(&sub).Updates(updates).Error; err != nil {
+		if err := h.Publisher.DB.Model(&sub).Updates(updates).Error; err != nil {
 			utils.InternalError(c, err)
 			return
 		}
@@ -333,15 +350,15 @@ func (h *WebhookHandler) UpdateWebhook(c *gin.Context) {
 
 // DeleteWebhook deletes a webhook subscription
 func (h *WebhookHandler) DeleteWebhook(c *gin.Context) {
-	businessID := utils.GetBusinessID(c)
+	businessID := middleware.GetBusinessID(c)
 
 	var sub WebhookSubscription
-	if err := database.DB.Where("business_id = ? AND id = ?", businessID, c.Param("id")).First(&sub).Error; err != nil {
+	if err := h.Publisher.DB.Where("business_id = ? AND id = ?", businessID, c.Param("id")).First(&sub).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "webhook not found"})
 		return
 	}
 
-	if err := database.DB.Delete(&sub).Error; err != nil {
+	if err := h.Publisher.DB.Delete(&sub).Error; err != nil {
 		utils.InternalError(c, err)
 		return
 	}
@@ -351,10 +368,10 @@ func (h *WebhookHandler) DeleteWebhook(c *gin.Context) {
 
 // TestWebhook sends a test event to a webhook
 func (h *WebhookHandler) TestWebhook(c *gin.Context) {
-	businessID := utils.GetBusinessID(c)
+	businessID := middleware.GetBusinessID(c)
 
 	var sub WebhookSubscription
-	if err := database.DB.Where("business_id = ? AND id = ?", businessID, c.Param("id")).First(&sub).Error; err != nil {
+	if err := h.Publisher.DB.Where("business_id = ? AND id = ?", businessID, c.Param("id")).First(&sub).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"error": "webhook not found"})
 		return
 	}
@@ -384,7 +401,7 @@ func PublishCallCreated(db *gorm.DB, call *delivery.DeliveryCall) {
 	event := WebhookEvent{
 		EventType:  EventCallCreated,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		Data: map[string]interface{}{
 			"code":             call.Code,
@@ -406,7 +423,7 @@ func PublishCallAssigned(db *gorm.DB, call *delivery.DeliveryCall, driverID uint
 	event := WebhookEvent{
 		EventType:  EventCallAssigned,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		DriverID:   &driverID,
 		Data: map[string]interface{}{
@@ -424,7 +441,7 @@ func PublishCallPickup(db *gorm.DB, call *delivery.DeliveryCall) {
 	event := WebhookEvent{
 		EventType:  EventCallPickup,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		DriverID:   call.DriverID,
 		Data: map[string]interface{}{
@@ -443,7 +460,7 @@ func PublishCallDelivered(db *gorm.DB, call *delivery.DeliveryCall) {
 	event := WebhookEvent{
 		EventType:  EventCallDelivered,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		DriverID:   call.DriverID,
 		Data: map[string]interface{}{
@@ -464,7 +481,7 @@ func PublishCallFailed(db *gorm.DB, call *delivery.DeliveryCall, reason string) 
 	event := WebhookEvent{
 		EventType:  EventCallFailed,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		DriverID:   call.DriverID,
 		Data: map[string]interface{}{
@@ -482,7 +499,7 @@ func PublishCallCancelled(db *gorm.DB, call *delivery.DeliveryCall, reason strin
 	event := WebhookEvent{
 		EventType:  EventCallCancelled,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		DriverID:   call.DriverID,
 		Data: map[string]interface{}{
@@ -500,7 +517,7 @@ func PublishStatusChanged(db *gorm.DB, call *delivery.DeliveryCall, oldStatus, n
 	event := WebhookEvent{
 		EventType:  EventStatusChanged,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(call),
 		CallID:     call.ID,
 		DriverID:   call.DriverID,
 		Data: map[string]interface{}{
@@ -532,8 +549,6 @@ func PublishDriverAssigned(db *gorm.DB, businessID, driverID, callID uint) {
 
 // PublishProofUploaded publishes a PROOF_UPLOADED event
 func PublishProofUploaded(db *gorm.DB, proof *logistics.DeliveryProof) {
-	publisher := NewEventPublisher(db)
-
 	// Get the call to get business ID
 	var call delivery.DeliveryCall
 	if err := db.First(&call, proof.DeliveryCallID).Error; err != nil {
@@ -544,7 +559,7 @@ func PublishProofUploaded(db *gorm.DB, proof *logistics.DeliveryProof) {
 	event := WebhookEvent{
 		EventType:  EventProofUploaded,
 		Timestamp:  time.Now().UTC(),
-		BusinessID: call.BusinessID,
+		BusinessID: callBusinessID(&call),
 		CallID:     call.ID,
 		DriverID:   call.DriverID,
 		Data: map[string]interface{}{

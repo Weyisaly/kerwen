@@ -24,8 +24,10 @@ import (
 
 // DeliveryTrackingMessage represents a real-time tracking message.
 type DeliveryTrackingMessage struct {
-	Type      string    `json:"type"` // LOCATION_UPDATE, STATUS_CHANGE, DELIVERY_EVENT, DRIVER_EVENT
-	Timestamp time.Time `json:"timestamp"`
+	Type       string    `json:"type"` // LOCATION_UPDATE, STATUS_CHANGE, DELIVERY_EVENT, DRIVER_EVENT
+	Timestamp  time.Time `json:"timestamp"`
+	BusinessID uint      `json:"-"`
+	ZoneIDs    []uint    `json:"-"`
 
 	// For location updates
 	DeliveryID *uint   `json:"delivery_id,omitempty"`
@@ -108,6 +110,9 @@ func (h *TrackingHub) Run() {
 }
 
 func (s *TrackingSubscription) shouldReceive(msg *DeliveryTrackingMessage) bool {
+	if msg.BusinessID == 0 || s.BusinessID != msg.BusinessID {
+		return false
+	}
 	if s.SubscribeAll {
 		return true
 	}
@@ -130,8 +135,35 @@ func (s *TrackingSubscription) shouldReceive(msg *DeliveryTrackingMessage) bool 
 		}
 	}
 
-	// TODO: Add zone-based filtering
+	for _, requested := range s.ZoneIDs {
+		for _, zoneID := range msg.ZoneIDs {
+			if requested == zoneID {
+				return true
+			}
+		}
+	}
 	return false
+}
+
+func deliveryTrackingScope(deliveryID uint) (uint, []uint, bool) {
+	var call delivery.DeliveryCall
+	if err := database.DB.Select("business_id", "logistics_business_id", "origin_zone_id", "dest_zone_id").First(&call, deliveryID).Error; err != nil {
+		return 0, nil, false
+	}
+	businessID := uint(0)
+	if call.LogisticsBusinessID != nil {
+		businessID = *call.LogisticsBusinessID
+	} else if call.BusinessID != nil {
+		businessID = *call.BusinessID
+	}
+	zones := make([]uint, 0, 2)
+	if call.OriginZoneID != nil {
+		zones = append(zones, *call.OriginZoneID)
+	}
+	if call.DestZoneID != nil && (call.OriginZoneID == nil || *call.DestZoneID != *call.OriginZoneID) {
+		zones = append(zones, *call.DestZoneID)
+	}
+	return businessID, zones, businessID != 0
 }
 
 func (s *TrackingSubscription) send(msg *DeliveryTrackingMessage) {
@@ -271,9 +303,14 @@ func LogisticTrackingWebSocket(c *gin.Context) {
 
 // BroadcastDeliveryLocation broadcasts a driver location update for a delivery.
 func BroadcastDeliveryLocation(deliveryID, driverID uint, lat, lng float64, speed, heading, accuracy float64) {
+	businessID, zones, ok := deliveryTrackingScope(deliveryID)
+	if !ok {
+		return
+	}
 	msg := &DeliveryTrackingMessage{
 		Type:       "LOCATION_UPDATE",
 		Timestamp:  time.Now().UTC(),
+		BusinessID: businessID, ZoneIDs: zones,
 		DeliveryID: &deliveryID,
 		DriverID:   &driverID,
 		Latitude:   lat,
@@ -287,9 +324,14 @@ func BroadcastDeliveryLocation(deliveryID, driverID uint, lat, lng float64, spee
 
 // BroadcastDeliveryStatusChange broadcasts a delivery status change.
 func BroadcastDeliveryStatusChange(deliveryID uint, oldStatus, newStatus string) {
+	businessID, zones, ok := deliveryTrackingScope(deliveryID)
+	if !ok {
+		return
+	}
 	msg := &DeliveryTrackingMessage{
 		Type:       "STATUS_CHANGE",
 		Timestamp:  time.Now().UTC(),
+		BusinessID: businessID, ZoneIDs: zones,
 		DeliveryID: &deliveryID,
 		OldStatus:  oldStatus,
 		NewStatus:  newStatus,
@@ -299,9 +341,14 @@ func BroadcastDeliveryStatusChange(deliveryID uint, oldStatus, newStatus string)
 
 // BroadcastDeliveryEvent broadcasts a delivery event (pickup, delivered, etc.).
 func BroadcastDeliveryEvent(deliveryID uint, eventType string, eventData map[string]interface{}) {
+	businessID, zones, ok := deliveryTrackingScope(deliveryID)
+	if !ok {
+		return
+	}
 	msg := &DeliveryTrackingMessage{
 		Type:       "DELIVERY_EVENT",
 		Timestamp:  time.Now().UTC(),
+		BusinessID: businessID, ZoneIDs: zones,
 		DeliveryID: &deliveryID,
 		EventType:  eventType,
 		EventData:  eventData,
@@ -311,9 +358,14 @@ func BroadcastDeliveryEvent(deliveryID uint, eventType string, eventData map[str
 
 // BroadcastDriverEvent broadcasts a driver event (shift start/end, online/offline).
 func BroadcastDriverEvent(driverID uint, driverName, vehiclePlate, eventType string) {
+	var agent users.DeliveryAgent
+	if err := database.DB.Select("business_id").First(&agent, driverID).Error; err != nil || agent.BusinessID == nil {
+		return
+	}
 	msg := &DeliveryTrackingMessage{
 		Type:         "DRIVER_EVENT",
 		Timestamp:    time.Now().UTC(),
+		BusinessID:   *agent.BusinessID,
 		DriverID:     &driverID,
 		DriverEvent:  eventType,
 		DriverName:   driverName,

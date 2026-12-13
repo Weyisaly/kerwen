@@ -3,7 +3,10 @@ package handlers
 import (
 	"caravan/shared/pkg/database"
 	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/feedback"
 	"caravan/shared/pkg/models/orders"
+	"caravan/shared/pkg/models/products"
 	"caravan/shared/pkg/models/users"
 	"caravan/shared/pkg/utils"
 	"errors"
@@ -14,6 +17,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ==================== ORDERS: HISTORY & DETAILS ====================
@@ -233,10 +237,19 @@ func CancelOrder(c *gin.Context) {
 	var req struct {
 		Reason string `json:"reason" form:"reason"`
 	}
-	utils.BindAny(c, &req)
+	if err := utils.BindAny(c, &req); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		return
+	}
 
+	tx := database.DB.Begin()
+	if tx.Error != nil {
+		utils.InternalError(c, tx.Error)
+		return
+	}
 	var order orders.Order
-	if err := database.DB.Where("id = ? AND customer_id = ?", id, customerID).First(&order).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND customer_id = ?", id, customerID).First(&order).Error; err != nil {
+		tx.Rollback()
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
 		} else {
@@ -259,6 +272,7 @@ func CancelOrder(c *gin.Context) {
 	}
 
 	if !canCancel {
+		tx.Rollback()
 		c.JSON(http.StatusConflict, gin.H{
 			"error": gin.H{
 				"code":    "cannot_cancel",
@@ -267,15 +281,66 @@ func CancelOrder(c *gin.Context) {
 		})
 		return
 	}
-
+	if order.IsPaid || order.PaymentStatus == orders.PaymentPaid || order.PaymentStatus == orders.PaymentPartial {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"error": gin.H{"code": "refund_unavailable", "message": "paid orders cannot be cancelled until refunds are configured"}})
+		return
+	}
+	var calls []delivery.DeliveryCall
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("order_id = ?", order.ID).Find(&calls).Error; err != nil {
+		tx.Rollback()
+		utils.InternalError(c, err)
+		return
+	}
+	for _, call := range calls {
+		if call.Status != delivery.DeliveryCallStatusAvailable && call.Status != delivery.DeliveryCallStatusCancelled {
+			tx.Rollback()
+			c.JSON(http.StatusConflict, gin.H{"error": "associated delivery is already in progress"})
+			return
+		}
+	}
+	var items []orders.OrderItem
+	if err := tx.Where("order_id = ?", order.ID).Find(&items).Error; err != nil {
+		tx.Rollback()
+		utils.InternalError(c, err)
+		return
+	}
 	now := time.Now().UTC()
+	if order.StockRestoredAt == nil {
+		for _, item := range items {
+			if item.VariantID != nil {
+				if err := products.AdjustVariantStock(tx, *item.VariantID, item.Quantity); err != nil {
+					tx.Rollback()
+					utils.InternalError(c, err)
+					return
+				}
+			} else if item.ProductID != nil {
+				if err := products.AdjustProductStock(tx, *item.ProductID, item.Quantity); err != nil {
+					tx.Rollback()
+					utils.InternalError(c, err)
+					return
+				}
+			}
+		}
+		order.StockRestoredAt = &now
+	}
 	order.Status = orders.StatusCancelled
 	order.CancelledAt = &now
 	order.CancelReason = req.Reason
 
-	if err := database.DB.Save(&order).Error; err != nil {
+	if err := tx.Save(&order).Error; err != nil {
+		tx.Rollback()
 		utils.InternalError(c, err)
 		return
+	}
+	for _, call := range calls {
+		if call.Status == delivery.DeliveryCallStatusAvailable {
+			if err := tx.Model(&delivery.DeliveryCall{}).Where("id = ? AND status = ?", call.ID, delivery.DeliveryCallStatusAvailable).Update("status", delivery.DeliveryCallStatusCancelled).Error; err != nil {
+				tx.Rollback()
+				utils.InternalError(c, err)
+				return
+			}
+		}
 	}
 
 	// Add to status history
@@ -283,14 +348,18 @@ func CancelOrder(c *gin.Context) {
 		OrderID:             order.ID,
 		Status:              orders.StatusCancelled,
 		Comment:             req.Reason,
-		ChangedByEmployeeID: &customerID,
+		ChangedByCustomerID: &customerID,
 		OccurredAt:          now,
 	}
-	database.DB.Create(&history)
-
-	// TODO: Restore stock if items were reserved
-	// TODO: Cancel associated delivery calls
-	// TODO: Process refund if paid
+	if err := tx.Create(&history).Error; err != nil {
+		tx.Rollback()
+		utils.InternalError(c, err)
+		return
+	}
+	if err := tx.Commit().Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
 
 	c.JSON(http.StatusOK, gin.H{"data": enrichOrderDetail(order)})
 }
@@ -481,7 +550,7 @@ func RateOrder(c *gin.Context) {
 	}
 
 	var order orders.Order
-	if err := database.DB.Where("id = ? AND customer_id = ?", id, customerID).First(&order).Error; err != nil {
+	if err := database.DB.Preload("Items").Where("id = ? AND customer_id = ?", id, customerID).First(&order).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
 		} else {
@@ -511,11 +580,113 @@ func RateOrder(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if req.DeliveryRating != nil && (*req.DeliveryRating < 1 || *req.DeliveryRating > 5) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "delivery_rating must be between 1 and 5"})
+		return
+	}
+	if req.DeliveryRating != nil && order.DeliveryAgentID == nil {
+		c.JSON(http.StatusConflict, gin.H{"error": "order has no assigned delivery agent"})
+		return
+	}
+	orderProducts := make(map[uint]bool, len(order.Items))
+	for _, item := range order.Items {
+		if item.ProductID != nil {
+			orderProducts[*item.ProductID] = true
+		}
+	}
+	for productID, rating := range req.ProductRatings {
+		if !orderProducts[productID] || rating < 1 || rating > 5 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "product_ratings must contain only products from this order rated from 1 to 5"})
+			return
+		}
+	}
 
-	// TODO: Create reviews for business, products, delivery
-	// This would integrate with the reviews system
-
-	c.JSON(http.StatusOK, gin.H{"message": "rating submitted"})
+	reviews := []feedback.Review{{
+		TargetType: feedback.TargetBusiness, TargetID: order.BusinessID, BusinessID: &order.BusinessID,
+		OrderID: &order.ID, CustomerID: customerID, Rating: float64(req.BusinessRating), Comment: req.Comment,
+		IsVerifiedPurchase: true, IsApproved: true,
+	}}
+	for productID, rating := range req.ProductRatings {
+		pid := productID
+		reviews = append(reviews, feedback.Review{
+			TargetType: feedback.TargetProduct, TargetID: productID, ProductID: &pid, OrderID: &order.ID,
+			CustomerID: customerID, Rating: float64(rating), Comment: req.Comment,
+			IsVerifiedPurchase: true, IsApproved: true,
+		})
+	}
+	if req.DeliveryRating != nil {
+		driverID := *order.DeliveryAgentID
+		reviews = append(reviews, feedback.Review{
+			TargetType: feedback.TargetDriver, TargetID: driverID, DriverID: &driverID, OrderID: &order.ID,
+			CustomerID: customerID, Rating: float64(*req.DeliveryRating), Comment: req.Comment,
+			IsVerifiedPurchase: true, IsApproved: true,
+		})
+	}
+	tx := database.DB.Begin()
+	if tx.Error != nil {
+		utils.InternalError(c, tx.Error)
+		return
+	}
+	var locked orders.Order
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND customer_id = ?", id, customerID).First(&locked).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusNotFound, gin.H{"error": "order not found"})
+		return
+	}
+	if locked.Status != orders.StatusDelivered && locked.Status != orders.StatusCompleted {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"error": "order status changed; it can no longer be rated"})
+		return
+	}
+	for _, review := range reviews {
+		var count int64
+		if err := tx.Model(&feedback.Review{}).Where("order_id = ? AND customer_id = ? AND target_type = ? AND target_id = ?", order.ID, customerID, review.TargetType, review.TargetID).Count(&count).Error; err != nil {
+			tx.Rollback()
+			utils.InternalError(c, err)
+			return
+		}
+		if count > 0 {
+			tx.Rollback()
+			c.JSON(http.StatusConflict, gin.H{"error": "a review for this order target already exists"})
+			return
+		}
+		if err := tx.Create(&review).Error; err != nil {
+			tx.Rollback()
+			utils.InternalError(c, err)
+			return
+		}
+		switch review.TargetType {
+		case feedback.TargetBusiness:
+			if err := tx.Model(&users.BusinessAccount{}).Where("id = ?", review.TargetID).UpdateColumns(map[string]any{
+				"rating":       gorm.Expr("ROUND(((rating * review_count + ?) / (review_count + 1))::numeric, 2)", review.Rating),
+				"review_count": gorm.Expr("review_count + 1"),
+			}).Error; err != nil {
+				tx.Rollback()
+				utils.InternalError(c, err)
+				return
+			}
+		case feedback.TargetProduct:
+			if err := products.ApplyRating(tx, review.TargetID, review.Rating); err != nil {
+				tx.Rollback()
+				utils.InternalError(c, err)
+				return
+			}
+		case feedback.TargetDriver:
+			if err := tx.Model(&users.DeliveryAgent{}).Where("id = ?", review.TargetID).UpdateColumns(map[string]any{
+				"rating":       gorm.Expr("ROUND(((rating * review_count + ?) / (review_count + 1))::numeric, 2)", review.Rating),
+				"review_count": gorm.Expr("review_count + 1"),
+			}).Error; err != nil {
+				tx.Rollback()
+				utils.InternalError(c, err)
+				return
+			}
+		}
+	}
+	if err := tx.Commit().Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	c.JSON(http.StatusCreated, gin.H{"message": "reviews submitted", "count": len(reviews)})
 }
 
 // TipDeliveryAgent adds a tip for the delivery agent.
@@ -552,10 +723,9 @@ func TipDeliveryAgent(c *gin.Context) {
 		return
 	}
 
-	// TODO: Process tip payment
-	// This would integrate with wallet/payment system
-
-	c.JSON(http.StatusOK, gin.H{"message": "tip added"})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": gin.H{
+		"code": "tip_payment_unavailable", "message": "tip payments are not configured; no tip was charged or recorded",
+	}})
 }
 
 // ==================== RESPONSE TYPES ====================

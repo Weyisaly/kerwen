@@ -20,6 +20,8 @@ type OrderStatusHistory struct {
 	// Staff member who updated the status
 	ChangedByEmployeeID *uint                   `json:"changed_by_employee_id,omitempty" form:"changed_by_employee_id" gorm:"index"`
 	ChangedByEmployee   *users.BusinessEmployee `json:"changed_by_employee,omitempty" gorm:"foreignKey:ChangedByEmployeeID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL"`
+	ChangedByCustomerID *uint                   `json:"changed_by_customer_id,omitempty" form:"changed_by_customer_id" gorm:"index"`
+	ChangedByCustomer   *users.Customer         `json:"changed_by_customer,omitempty" gorm:"foreignKey:ChangedByCustomerID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL"`
 
 	OccurredAt time.Time `json:"occurred_at" gorm:"index;default:CURRENT_TIMESTAMP"`
 }

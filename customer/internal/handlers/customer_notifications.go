@@ -143,20 +143,10 @@ func SendTestNotification(c *gin.Context) {
 		}
 	}
 
-	// Create notification
-	notification, err := notifications.CreateNotificationForCustomer(database.DB, customerID, req.Title, req.Body, map[string]any{
-		"test": true,
-	}, notifications.WithPriority(notifications.PushPriorityHigh))
-	if err != nil {
-		utils.InternalError(c, err)
-		return
-	}
-
-	// TODO: Actually send via FCM/APNs
-	// For now, just mark as sent
-	notifications.MarkNotificationSent(database.DB, notification.ID, []string{"mock_msg_id"}, map[string]any{})
-
-	c.JSON(http.StatusOK, gin.H{"message": "test notification sent", "notification_id": notification.ID})
+	_ = customerID
+	c.JSON(http.StatusNotImplemented, gin.H{"error": gin.H{
+		"code": "push_provider_unavailable", "message": "push delivery is not configured; no test notification was sent",
+	}})
 }
 
 // ==================== NOTIFICATION HISTORY ====================

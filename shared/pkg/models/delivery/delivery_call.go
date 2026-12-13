@@ -49,6 +49,9 @@ type DeliveryCall struct {
 	// (LogisticsAvailable = false). If nil, the BusinessID is the logistics provider.
 	LogisticsBusinessID *uint                  `json:"logistics_business_id,omitempty" form:"logistics_business_id" gorm:"index"`
 	LogisticsBusiness   *users.BusinessAccount `json:"logistics_business,omitempty" gorm:"foreignKey:LogisticsBusinessID;references:ID;constraint:OnUpdate:CASCADE,OnDelete:SET NULL"`
+	VehicleID           *uint                  `json:"vehicle_id,omitempty" form:"vehicle_id" gorm:"index"`
+	Sequence            int                    `json:"sequence,omitempty" form:"sequence" gorm:"default:0"`
+	ETA                 *time.Time             `json:"eta,omitempty" form:"eta" gorm:"index"`
 
 	Tier           DeliveryTier  `json:"tier" form:"tier" gorm:"type:varchar(32);default:'STANDARD';index"`
 	DeliveryRateID *uint         `json:"delivery_rate_id,omitempty" form:"delivery_rate_id" gorm:"index"`
@@ -57,6 +60,8 @@ type DeliveryCall struct {
 	// ----- Origin (Alnylýan ýer) -----
 	OriginCityID    *uint          `json:"origin_city_id,omitempty" form:"origin_city_id" gorm:"index"`
 	OriginCity      *location.City `json:"origin_city,omitempty" gorm:"foreignKey:OriginCityID;references:ID"`
+	OriginZoneID    *uint          `json:"origin_zone_id,omitempty" form:"origin_zone_id" gorm:"index"`
+	OriginZone      *DeliveryZone  `json:"origin_zone,omitempty" gorm:"foreignKey:OriginZoneID;references:ID"`
 	PickupLatitude  float64        `json:"pickup_latitude" form:"pickup_latitude"`
 	PickupLongitude float64        `json:"pickup_longitude" form:"pickup_longitude"`
 	Address         string         `json:"address" form:"address" gorm:"size:500"`
@@ -64,6 +69,8 @@ type DeliveryCall struct {
 	// ----- Destination (Eltip berilýän ýer) -----
 	DestCityID    *uint          `json:"dest_city_id,omitempty" form:"dest_city_id" gorm:"index"`
 	DestCity      *location.City `json:"dest_city,omitempty" gorm:"foreignKey:DestCityID;references:ID"`
+	DestZoneID    *uint          `json:"dest_zone_id,omitempty" form:"dest_zone_id" gorm:"index"`
+	DestZone      *DeliveryZone  `json:"dest_zone,omitempty" gorm:"foreignKey:DestZoneID;references:ID"`
 	DestLatitude  float64        `json:"dest_latitude" form:"dest_latitude"`
 	DestLongitude float64        `json:"dest_longitude" form:"dest_longitude"`
 	DestAddress   string         `json:"dest_address" form:"dest_address" gorm:"size:500"`

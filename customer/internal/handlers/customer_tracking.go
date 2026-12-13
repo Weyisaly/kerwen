@@ -5,6 +5,7 @@ import (
 	"caravan/shared/pkg/database"
 	"caravan/shared/pkg/middleware"
 	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
 	"caravan/shared/pkg/models/orders"
 	"caravan/shared/pkg/utils"
 	"errors"
@@ -174,12 +175,23 @@ func GetOrderTrackingHistory(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement location history from tracking events
-	// For now, return mock structure
+	var points []delivery.DeliveryTrackingPoint
+	if err := database.DB.Where("delivery_call_id = ?", deliveryCall.ID).
+		Order("recorded_at ASC").Limit(1000).Find(&points).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	locations := make([]TrackingLocationPoint, 0, len(points))
+	for _, point := range points {
+		locations = append(locations, TrackingLocationPoint{
+			Latitude: point.Latitude, Longitude: point.Longitude, Speed: point.Speed,
+			Heading: point.Heading, Accuracy: point.Accuracy, Timestamp: point.RecordedAt,
+		})
+	}
 	c.JSON(http.StatusOK, gin.H{
 		"data": gin.H{
 			"delivery_call_id": deliveryCall.ID,
-			"locations":        []TrackingLocationPoint{},
+			"locations":        locations,
 		},
 	})
 }
@@ -261,10 +273,23 @@ func GetDeliveryProof(c *gin.Context) {
 		return
 	}
 
-	// Get proofs (from delivery_proofs table if exists, or from delivery_call)
+	// Load proof records through the call already verified to belong to the order.
 	proofs := []DeliveryProofInfo{}
+	var storedProofs []logistics.DeliveryProof
+	if err := database.DB.Where("delivery_call_id = ? AND verified = ?", deliveryCall.ID, true).
+		Order("captured_at ASC").Find(&storedProofs).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	for _, proof := range storedProofs {
+		proofs = append(proofs, DeliveryProofInfo{
+			Type: string(proof.Type), URL: proof.URL, Latitude: proof.Latitude,
+			Longitude: proof.Longitude, CapturedAt: &proof.CapturedAt,
+			CapturedBy: string(proof.CapturedBy), Verified: proof.Verified,
+		})
+	}
 
-	if deliveryCall.ProofPhoto != "" {
+	if len(proofs) == 0 && deliveryCall.ProofPhoto != "" {
 		proofs = append(proofs, DeliveryProofInfo{
 			Type:       "DROPOFF_PHOTO",
 			URL:        deliveryCall.ProofPhoto,
@@ -275,9 +300,6 @@ func GetDeliveryProof(c *gin.Context) {
 			Verified:   true,
 		})
 	}
-
-	// TODO: Query delivery_proofs table when implemented
-
 	c.JSON(http.StatusOK, gin.H{"data": proofs})
 }
 
@@ -464,19 +486,20 @@ type WebSocketMessage struct {
 
 // handleSubscribe handles subscription to order/delivery updates.
 func handleSubscribe(conn *websocket.Conn, customerID uint, payload map[string]interface{}) {
-	// For now, just acknowledge subscription
-	// TODO: Implement subscription logic when GlobalManager supports it
 	conn.WriteJSON(gin.H{
-		"type":      "subscribed",
+		"type":      "error",
+		"code":      "tracking_subscription_unavailable",
+		"message":   "live tracking subscriptions are not configured",
 		"timestamp": time.Now().UTC(),
 	})
 }
 
 // handleUnsubscribe handles unsubscription.
 func handleUnsubscribe(conn *websocket.Conn, customerID uint, payload map[string]interface{}) {
-	// For now, just acknowledge unsubscription
 	conn.WriteJSON(gin.H{
-		"type":      "unsubscribed",
+		"type":      "error",
+		"code":      "tracking_subscription_unavailable",
+		"message":   "live tracking subscriptions are not configured",
 		"timestamp": time.Now().UTC(),
 	})
 }

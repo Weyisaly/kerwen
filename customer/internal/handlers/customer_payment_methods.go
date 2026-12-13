@@ -298,6 +298,8 @@ func GetPaymentGateways(c *gin.Context) {
 
 // CreatePaymentIntent creates a payment intent for checkout.
 func CreatePaymentIntent(c *gin.Context) {
+	customerPaymentsUnavailable(c)
+	return
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
@@ -430,6 +432,8 @@ func GetPaymentIntent(c *gin.Context) {
 
 // ConfirmPaymentIntent confirms a payment intent (after 3DS, redirect).
 func ConfirmPaymentIntent(c *gin.Context) {
+	customerPaymentsUnavailable(c)
+	return
 	customerID := middleware.GetUserID(c)
 
 	idStr := strings.TrimSpace(c.Param("id"))
@@ -526,6 +530,8 @@ func CancelPaymentIntent(c *gin.Context) {
 
 // RefundPayment initiates a refund for a payment.
 func RefundPayment(c *gin.Context) {
+	customerPaymentsUnavailable(c)
+	return
 	customerID := middleware.GetUserID(c)
 
 	idStr := strings.TrimSpace(c.Param("id"))

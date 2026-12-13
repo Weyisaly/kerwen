@@ -106,20 +106,23 @@ func CafeDeliveryRateCreate(c *gin.Context) {
 	}
 
 	rate := delivery.DeliveryRate{
-		BusinessID:       &businessID,
-		OriginZoneID:     &req.ZoneID,
-		BasePrice:        req.BaseFee,
-		DayBasePrice:     req.BaseFee,
-		PricePerKg:       req.PerKgFee,
-		DoorstepFee:      req.MinFee,
-		IsActive:         true,
-		OriginType:       "ZONE",
-		OriginID:         0,
-		IsWithinLocation: false,
-		IsBidirectional:  true,
-		Priority:         0,
-		Tier:             delivery.TierStandard,
-		CurrencyCode:     "TMT",
+		BusinessID:            &businessID,
+		OriginZoneID:          &req.ZoneID,
+		BasePrice:             req.BaseFee,
+		DayBasePrice:          req.BaseFee,
+		PricePerKg:            req.PerKgFee,
+		PricePerKm:            req.PerKmFee,
+		MinPrice:              req.MinFee,
+		MaxPrice:              req.MaxFee,
+		FreeDeliveryThreshold: req.FreeFrom,
+		IsActive:              true,
+		OriginType:            "ZONE",
+		OriginID:              0,
+		IsWithinLocation:      true,
+		IsBidirectional:       true,
+		Priority:              0,
+		Tier:                  delivery.TierStandard,
+		CurrencyCode:          "TMT",
 	}
 	if req.IsActive != nil {
 		rate.IsActive = *req.IsActive
@@ -169,19 +172,19 @@ func CafeDeliveryRateUpdate(c *gin.Context) {
 		updates["day_base_price"] = *req.BaseFee
 	}
 	if req.PerKmFee != nil {
-		// DeliveryRate doesn't have per_km_price field
+		updates["price_per_km"] = *req.PerKmFee
 	}
 	if req.PerKgFee != nil {
 		updates["price_per_kg"] = *req.PerKgFee
 	}
 	if req.MinFee != nil {
-		updates["doorstep_fee"] = *req.MinFee
+		updates["min_price"] = *req.MinFee
 	}
 	if req.MaxFee != nil {
-		// DeliveryRate doesn't have max_price field
+		updates["max_price"] = *req.MaxFee
 	}
 	if req.FreeFrom != nil {
-		// DeliveryRate doesn't have free_from field
+		updates["free_delivery_threshold"] = *req.FreeFrom
 	}
 	if req.IsActive != nil {
 		updates["is_active"] = *req.IsActive
@@ -218,7 +221,7 @@ func CafeDeliveryRateDelete(c *gin.Context) {
 
 // CafeDeliveryPriceCalculate calculates delivery price for given coordinates.
 func CafeDeliveryPriceCalculate(c *gin.Context) {
-	_ = middleware.GetBusinessID(c)
+	businessID := middleware.GetBusinessID(c)
 
 	var req vendors.VendorDeliveryPriceCalculateRequest
 	if err := utils.BindAny(c, &req); err != nil {
@@ -226,17 +229,19 @@ func CafeDeliveryPriceCalculate(c *gin.Context) {
 		return
 	}
 
-	// In production, this would use the delivery rate engine
-	// For now, return a basic calculation
-	response := vendors.VendorDeliveryPriceCalculateResponse{
-		EstimatedFee: 0,
-		CurrencyCode: "TMT",
-		DistanceKm:   0,
-		Breakdown:    map[string]float64{},
+	match, breakdown, distance, zoneName, err := delivery.CalculateBusinessQuote(database.DB, businessID,
+		req.PickupLatitude, req.PickupLongitude, req.DeliveryLatitude, req.DeliveryLongitude,
+		req.PackageWeight, req.PackageValue, req.ZoneID)
+	if err != nil {
+		c.JSON(http.StatusUnprocessableEntity, gin.H{"error": err.Error()})
+		return
 	}
-
-	// TODO: Implement actual delivery price calculation using zone/rates
-	// This would query the delivery zone, find matching rate, and calculate
+	response := vendors.VendorDeliveryPriceCalculateResponse{
+		EstimatedFee: breakdown.Total, CurrencyCode: breakdown.Currency, DistanceKm: distance,
+		ZoneName:  zoneName,
+		Breakdown: map[string]float64{"base": breakdown.Base, "weight_fee": breakdown.WeightFee, "distance_fee": breakdown.DistanceFee, "delivery": breakdown.Delivery, "doorstep_fee": breakdown.DoorstepFee},
+	}
+	_ = match
 
 	c.JSON(http.StatusOK, gin.H{"data": response})
 }

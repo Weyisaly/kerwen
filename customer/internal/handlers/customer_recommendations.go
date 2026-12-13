@@ -248,12 +248,10 @@ func RefreshRecommendations(c *gin.Context) {
 		}
 	}
 
-	// TODO: Call recommendation service to generate new recommendations
-	// For now, return mock response
-	c.JSON(http.StatusOK, gin.H{
-		"message": "recommendation generation triggered",
-		"types":   recTypes,
-	})
+	_ = recTypes
+	c.JSON(http.StatusNotImplemented, gin.H{"error": gin.H{
+		"code": "recommendation_generation_unavailable", "message": "no recommendation generator is configured; no generation was started",
+	}})
 }
 
 // ==================== RESPONSE HELPERS ====================

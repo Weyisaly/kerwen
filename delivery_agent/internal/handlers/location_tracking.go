@@ -1,16 +1,14 @@
 package handlers
 
 import (
-	"caravan/pkg/integration/delivery"
 	"caravan/shared/pkg/database"
+	deliveryint "caravan/shared/pkg/integration/delivery"
 	"caravan/shared/pkg/middleware"
 	"caravan/shared/pkg/models/delivery"
 	"caravan/shared/pkg/models/users"
 	"caravan/shared/pkg/utils"
 	"fmt"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -65,11 +63,27 @@ func DeliveryAgentLocationUpdate(c *gin.Context) {
 			last := req.Locations[len(req.Locations)-1]
 			activeCall.DestLatitude = last.Latitude
 			activeCall.DestLongitude = last.Longitude
-			database.DB.Save(&activeCall)
+			if err := database.DB.Save(&activeCall).Error; err != nil {
+				utils.InternalError(c, err)
+				return
+			}
+			points := make([]delivery.DeliveryTrackingPoint, 0, len(req.Locations))
+			for _, location := range req.Locations {
+				at := time.Unix(location.Timestamp, 0).UTC()
+				if location.Latitude < -90 || location.Latitude > 90 || location.Longitude < -180 || location.Longitude > 180 || at.After(time.Now().UTC().Add(5*time.Minute)) {
+					continue
+				}
+				points = append(points, delivery.DeliveryTrackingPoint{DeliveryCallID: activeCall.ID, DriverID: agentID, Latitude: location.Latitude, Longitude: location.Longitude, Speed: location.Speed, Heading: location.Heading, Accuracy: location.Accuracy, RecordedAt: at})
+			}
+			if len(points) > 0 {
+				if err := database.DB.Create(&points).Error; err != nil {
+					utils.InternalError(c, err)
+					return
+				}
+			}
 
 			// Broadcast location update
-			lastLoc := req.Locations[len(req.Locations)-1]
-			delivery.BroadcastDeliveryLocation(activeCall.ID, agentID,
+			deliveryint.BroadcastDeliveryLocation(activeCall.ID, agentID,
 				last.Latitude, last.Longitude, last.Speed, last.Heading, last.Accuracy)
 		}
 	}
@@ -190,7 +204,7 @@ func DeliveryAgentGeofenceAlert(c *gin.Context) {
 	}
 
 	// Broadcast geofence event
-	delivery.BroadcastDeliveryEvent(call.ID, "GEOFENCE_"+req.EventType, map[string]interface{}{
+	deliveryint.BroadcastDeliveryEvent(call.ID, "GEOFENCE_"+req.EventType, map[string]interface{}{
 		"latitude":  req.Latitude,
 		"longitude": req.Longitude,
 		"timestamp": time.Now().UTC(),

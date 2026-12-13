@@ -73,8 +73,6 @@ func GetLoyaltyTransactions(c *gin.Context) {
 
 // RedeemLoyaltyPoints redeems points for a reward.
 func RedeemLoyaltyPoints(c *gin.Context) {
-	customerID := middleware.GetUserID(c)
-
 	var req struct {
 		Points      int    `json:"points" binding:"required,gt=0"`
 		RewardType  string `json:"reward_type" binding:"required"` // DISCOUNT, PRODUCT, SHIPPING
@@ -83,17 +81,6 @@ func RedeemLoyaltyPoints(c *gin.Context) {
 	}
 	if err := utils.BindAny(c, &req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
-		return
-	}
-
-	loyalty, err := users.GetOrCreateLoyalty(database.DB, customerID)
-	if err != nil {
-		utils.InternalError(c, err)
-		return
-	}
-
-	if loyalty.Points < req.Points {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "insufficient points"})
 		return
 	}
 
@@ -109,22 +96,9 @@ func RedeemLoyaltyPoints(c *gin.Context) {
 		return
 	}
 
-	// TODO: Implement actual reward redemption logic
-	// For now, just deduct points
-	tx, err := loyalty.RedeemPoints(database.DB, req.Points, users.LoyaltyTransactionTypeRedeem, nil, "REWARD", "Redeemed for "+req.RewardType+": "+req.RewardValue, map[string]any{
-		"reward_type":  req.RewardType,
-		"reward_value": req.RewardValue,
-	})
-	if err != nil {
-		utils.InternalError(c, err)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"message":     "points redeemed successfully",
-		"loyalty":     loyaltyToResponse(loyalty, loyalty.GetTierConfig(), loyalty.GetProgressToNextTier()),
-		"transaction": loyaltyTransactionToResponse(tx),
-	})
+	c.JSON(http.StatusNotImplemented, gin.H{"error": gin.H{
+		"code": "reward_fulfillment_unavailable", "message": "reward fulfillment is not configured; no loyalty points were deducted",
+	}})
 }
 
 // GetLoyaltyTiers returns all available loyalty tiers.

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 COMPOSE_FILE="docker-compose.test.yml"
-SERVICES=(admin business business_api_key business_cafe business_logistic customer delivery_agent)
+SERVICES=(admin business business_api_key business_cafe business_logistic business_pharmacy customer delivery_agent)
 
 export CI=true
 export TEST_POSTGRES_DSN="${TEST_POSTGRES_DSN:-host=127.0.0.1 port=55432 user=caravan_test password=caravan_test dbname=caravan_test sslmode=disable}"
@@ -41,7 +41,7 @@ for m in migrations/0001_products_indexes.sql migrations/0002_location_currency.
   psql "$PG_URI" -v ON_ERROR_STOP=1 -f "$m" >/dev/null || echo "   (Note: $m requires base tables if run before initial AutoMigrate)"
 done
 
-echo "3) Running gofmt, go vet, go build, and go test -race -count=1 -v across all 7 modules..."
+echo "3) Running gofmt, go vet, go build, and go test -race -count=1 -v across all 8 modules..."
 for s in "${SERVICES[@]}"; do
   echo "=== $s ==="
   unformatted=$(gofmt -l "$s")
@@ -70,5 +70,5 @@ for s in "${SERVICES[@]}"; do
   )
 done
 
-echo "All 7 modules passed gofmt, go vet, go build, and go test -race -count=1 -v!"
+echo "All 8 modules passed gofmt, go vet, go build, and go test -race -count=1 -v!"
 echo "EXPLAIN (ANALYZE, BUFFERS) output saved to $EXPLAIN_OUT"

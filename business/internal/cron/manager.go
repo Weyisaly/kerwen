@@ -1,12 +1,18 @@
 package cron
 
 import (
+	"errors"
 	"log"
 	"sync"
 	"time"
 
 	"gorm.io/gorm"
 )
+
+var ErrJobNotFound = errors.New("cron job not found")
+
+// DefaultManager is set by the service bootstrap for authenticated admin routes.
+var DefaultManager *Manager
 
 // Job is a single scheduled task with a name, interval, and function to run.
 type Job struct {
@@ -31,11 +37,13 @@ type Manager struct {
 
 // NewManager creates a new cron manager.
 func NewManager(db *gorm.DB) *Manager {
-	return &Manager{
+	m := &Manager{
 		jobs: make([]*Job, 0),
 		db:   db,
 		stop: make(chan struct{}),
 	}
+	DefaultManager = m
+	return m
 }
 
 // Register adds a job to the manager.
@@ -57,9 +65,7 @@ func (m *Manager) Start() {
 	m.mu.Unlock()
 
 	for _, job := range m.jobs {
-		if job.Enabled {
-			go m.runLoop(job)
-		}
+		go m.runLoop(job)
 	}
 	log.Printf("cron manager started with %d job(s)", len(m.jobs))
 }
@@ -77,16 +83,65 @@ func (m *Manager) runLoop(job *Job) {
 	defer ticker.Stop()
 
 	// Execute immediately on start
-	job.execute(m.db)
+	job.mu.Lock()
+	enabled := job.Enabled
+	job.mu.Unlock()
+	if enabled {
+		job.execute(m.db)
+	}
 
 	for {
 		select {
 		case <-m.stop:
 			return
 		case <-ticker.C:
-			job.execute(m.db)
+			job.mu.Lock()
+			enabled := job.Enabled
+			job.mu.Unlock()
+			if enabled {
+				job.execute(m.db)
+			}
 		}
 	}
+}
+
+// SetEnabled changes a registered job's runtime state.
+func (m *Manager) SetEnabled(name string, enabled bool) error {
+	job := m.findJob(name)
+	if job == nil {
+		return ErrJobNotFound
+	}
+	job.mu.Lock()
+	job.Enabled = enabled
+	if enabled && job.nextRun.Before(time.Now()) {
+		job.nextRun = time.Now().Add(job.Interval)
+	}
+	job.mu.Unlock()
+	return nil
+}
+
+// RunNow executes a registered job synchronously and returns its error.
+func (m *Manager) RunNow(name string) error {
+	job := m.findJob(name)
+	if job == nil {
+		return ErrJobNotFound
+	}
+	job.execute(m.db)
+	job.mu.Lock()
+	err := job.lastError
+	job.mu.Unlock()
+	return err
+}
+
+func (m *Manager) findJob(name string) *Job {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, job := range m.jobs {
+		if job.Name == name {
+			return job
+		}
+	}
+	return nil
 }
 
 func (j *Job) execute(db *gorm.DB) {

@@ -22,21 +22,23 @@ func runNotificationCleanup(db *gorm.DB) error {
 	deleteCutoff := now.AddDate(0, 0, -30)  // 30 days for read notifications
 
 	// Archive notifications older than 90 days
-	var archiveResult int64
-	db.Model(&notifications.Notification{}).
-		Where("created_at < ?", archiveCutoff).
-		Updates(map[string]any{}). // placeholder for archive flag in production
-		Scan(&archiveResult)
+	archiveResult := db.Model(&notifications.Notification{}).
+		Where("created_at < ? AND is_archived = ?", archiveCutoff, false).
+		Update("is_archived", true)
+	if archiveResult.Error != nil {
+		return archiveResult.Error
+	}
 
 	// Delete read notifications older than 30 days
-	var deleteResult int64
-	db.Model(&notifications.Notification{}).
+	deleteResult := db.Model(&notifications.Notification{}).
 		Where("is_read = ? AND created_at < ?", true, deleteCutoff).
-		Delete(&notifications.Notification{}).
-		Scan(&deleteResult)
+		Delete(&notifications.Notification{})
+	if deleteResult.Error != nil {
+		return deleteResult.Error
+	}
 
-	if deleteResult > 0 {
-		log.Printf("notification_cleanup: deleted %d old read notification(s)", deleteResult)
+	if deleteResult.RowsAffected > 0 || archiveResult.RowsAffected > 0 {
+		log.Printf("notification_cleanup: archived %d and deleted %d old notification(s)", archiveResult.RowsAffected, deleteResult.RowsAffected)
 	}
 	return nil
 }

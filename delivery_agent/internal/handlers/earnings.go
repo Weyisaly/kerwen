@@ -4,16 +4,15 @@ import (
 	"caravan/shared/pkg/database"
 	"caravan/shared/pkg/middleware"
 	"caravan/shared/pkg/models/delivery"
-	"caravan/shared/pkg/models/logistics"
 	"caravan/shared/pkg/models/users"
 	"caravan/shared/pkg/utils"
-	"fmt"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/datatypes"
+	"gorm.io/gorm/clause"
 )
 
 // ---------------------------------------------------------------
@@ -77,9 +76,9 @@ func DeliveryAgentEarningsOverview(c *gin.Context) {
 		} `json:"period"`
 
 		// Delivery metrics
-		TotalDeliveries     int `json:"total_deliveries"`
-		CompletedDeliveries int `json:"completed_deliveries"`
-		FailedDeliveries    int `json:"failed_deliveries"`
+		TotalDeliveries     int64 `json:"total_deliveries"`
+		CompletedDeliveries int64 `json:"completed_deliveries"`
+		FailedDeliveries    int64 `json:"failed_deliveries"`
 
 		// Earnings metrics
 		TotalEarnings float64 `json:"total_earnings"`
@@ -105,7 +104,7 @@ func DeliveryAgentEarningsOverview(c *gin.Context) {
 
 	// Base query for earnings
 	baseQuery := database.DB.Model(&delivery.DeliveryAgentEarnings{}).
-		Where("delivery_agent_id = ? AND created_at >= ? AND created_at < ?", middleware.GetUserID(c), from, to)
+		Where("delivery_agent_id = ? AND created_at >= ? AND created_at < ?", agentID, from, to)
 
 	// Total earnings
 	baseQuery.Select("COALESCE(SUM(amount), 0)").Scan(&overview.TotalEarnings)
@@ -117,7 +116,7 @@ func DeliveryAgentEarningsOverview(c *gin.Context) {
 		var sum float64
 		database.DB.Model(&delivery.DeliveryAgentEarnings{}).
 			Where("delivery_agent_id = ? AND type = ? AND created_at >= ? AND created_at < ?",
-				middleware.GetUserID(c), t, from, to).
+				agentID, t, from, to).
 			Select("COALESCE(SUM(amount), 0)").Scan(&sum)
 		typeStats[t] = sum
 	}
@@ -170,7 +169,7 @@ func DeliveryAgentEarningsOverview(c *gin.Context) {
 
 	// Pending balance (earnings with status = pending)
 	database.DB.Model(&delivery.DeliveryAgentEarnings{}).
-		Where("delivery_agent_id = ? AND status = ?", middleware.GetUserID(c), "pending").
+		Where("delivery_agent_id = ? AND status IN ?", middleware.GetUserID(c), []string{"pending", "pending_payout"}).
 		Select("COALESCE(SUM(amount), 0)").Scan(&overview.PendingBalance)
 
 	// Total paid out
@@ -317,14 +316,32 @@ func DeliveryAgentPayoutRequest(c *gin.Context) {
 		return
 	}
 
-	// Verify available balance
-	var available float64
-	database.DB.Model(&delivery.DeliveryAgentEarnings{}).
-		Where("delivery_agent_id = ? AND status = ?", agentID, "available").
-		Select("COALESCE(SUM(amount), 0)").Scan(&available)
+	tx := database.DB.Begin()
+	if tx.Error != nil {
+		utils.InternalError(c, tx.Error)
+		return
+	}
+	var earnings []delivery.DeliveryAgentEarnings
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("delivery_agent_id = ? AND status = ?", agentID, "available").Order("id ASC").Find(&earnings).Error; err != nil {
+		tx.Rollback()
+		utils.InternalError(c, err)
+		return
+	}
+	available := 0.0
+	for _, earning := range earnings {
+		available += earning.Amount
+	}
 
 	if req.RequestedAmount > available {
+		tx.Rollback()
 		c.JSON(http.StatusBadRequest, gin.H{"error": "requested amount exceeds available balance"})
+		return
+	}
+	// The ledger stores whole earning entries, so reserve the full available
+	// balance until partial-allocation records are introduced.
+	if len(earnings) == 0 || req.RequestedAmount-available > 0.005 || available-req.RequestedAmount > 0.005 {
+		tx.Rollback()
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payout requests must cover the full available balance"})
 		return
 	}
 
@@ -333,7 +350,15 @@ func DeliveryAgentPayoutRequest(c *gin.Context) {
 	if feeAmount < 1 {
 		feeAmount = 1
 	}
+	if feeAmount > req.RequestedAmount {
+		feeAmount = req.RequestedAmount
+	}
 	netAmount := req.RequestedAmount - feeAmount
+	if netAmount <= 0 {
+		tx.Rollback()
+		c.JSON(http.StatusBadRequest, gin.H{"error": "payout amount is too small after fees"})
+		return
+	}
 
 	payout := delivery.DeliveryAgentPayout{
 		DeliveryAgentID: agentID,
@@ -341,23 +366,28 @@ func DeliveryAgentPayoutRequest(c *gin.Context) {
 		FeeAmount:       feeAmount,
 		NetAmount:       netAmount,
 		Method:          req.Method,
-		AccountDetails:  req.AccountDetails,
+		AccountDetails:  datatypes.NewJSONType(req.AccountDetails),
 		Status:          "pending",
 	}
 
-	if err := database.DB.Create(&payout).Error; err != nil {
+	if err := tx.Create(&payout).Error; err != nil {
+		tx.Rollback()
 		utils.InternalError(c, err)
 		return
 	}
 
 	// Link available earnings to this payout
-	database.DB.Model(&delivery.DeliveryAgentEarnings{}).
+	if err := tx.Model(&delivery.DeliveryAgentEarnings{}).
 		Where("delivery_agent_id = ? AND status = ?", agentID, "available").
-		Updates(map[string]interface{}{
-			"status":      "paid_out",
-			"paid_out_at": time.Now().UTC(),
-			"payout_id":   payout.ID,
-		})
+		Updates(map[string]interface{}{"status": "pending_payout", "payout_id": payout.ID}).Error; err != nil {
+		tx.Rollback()
+		utils.InternalError(c, err)
+		return
+	}
+	if err := tx.Commit().Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
 
 	_ = database.DB.Preload("DeliveryAgent").First(&payout, payout.ID)
 	c.JSON(http.StatusCreated, gin.H{"message": "payout requested", "data": payout})
@@ -405,20 +435,40 @@ func DeliveryAgentPayoutCancel(c *gin.Context) {
 		return
 	}
 
-	payout.Status = "cancelled"
-	if err := database.DB.Save(&payout).Error; err != nil {
+	tx := database.DB.Begin()
+	if tx.Error != nil {
+		utils.InternalError(c, tx.Error)
+		return
+	}
+	var locked delivery.DeliveryAgentPayout
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("delivery_agent_id = ?", agentID).First(&locked, payout.ID).Error; err != nil {
+		tx.Rollback()
+		c.JSON(http.StatusNotFound, gin.H{"error": "payout not found"})
+		return
+	}
+	if !locked.CanCancel() {
+		tx.Rollback()
+		c.JSON(http.StatusConflict, gin.H{"error": "payout cannot be cancelled in current status"})
+		return
+	}
+	if err := tx.Model(&delivery.DeliveryAgentEarnings{}).
+		Where("delivery_agent_id = ? AND payout_id = ? AND status = ?", agentID, locked.ID, "pending_payout").
+		Updates(map[string]interface{}{"status": "available", "payout_id": nil}).Error; err != nil {
+		tx.Rollback()
 		utils.InternalError(c, err)
 		return
 	}
-
-	// Return earnings to available
-	database.DB.Model(&delivery.DeliveryAgentEarnings{}).
-		Where("delivery_agent_id = ? AND payout_id = ? AND status = ?", agentID, payout.ID, "paid_out").
-		Updates(map[string]interface{}{
-			"status":      "available",
-			"paid_out_at": nil,
-			"payout_id":   nil,
-		})
+	locked.Status = "cancelled"
+	if err := tx.Save(&locked).Error; err != nil {
+		tx.Rollback()
+		utils.InternalError(c, err)
+		return
+	}
+	if err := tx.Commit().Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	payout = locked
 
 	c.JSON(http.StatusOK, gin.H{"message": "payout cancelled", "data": payout})
 }

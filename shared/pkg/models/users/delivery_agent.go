@@ -28,6 +28,7 @@ type DeliveryAgent struct {
 	VehicleColor        string            `json:"vehicle_color" form:"vehicle_color" gorm:"size:40"`
 	Status              string            `json:"status" form:"status"` // active, offline, busy, suspended, inactive
 	IsAvailable         bool              `json:"is_available" form:"is_available" gorm:"default:true;index"`
+	IsOnShift           bool              `json:"is_on_shift" form:"is_on_shift" gorm:"default:false;index"`
 	Rating              float64           `json:"rating" form:"rating"`
 	ReviewCount         int               `json:"review_count" form:"review_count"`
 	Longitude           float64           `json:"longitude" form:"longitude"`

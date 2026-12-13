@@ -2,9 +2,8 @@ package delivery
 
 import (
 	"bytes"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/users"
 	"context"
 	"encoding/json"
 	"fmt"

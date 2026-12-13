@@ -142,6 +142,7 @@ type Order struct {
 	PreparedAt                *time.Time `json:"prepared_at,omitempty" form:"prepared_at"`
 	CompletedAt               *time.Time `json:"completed_at,omitempty" form:"completed_at"`
 	CancelledAt               *time.Time `json:"cancelled_at,omitempty" form:"cancelled_at"`
+	StockRestoredAt           *time.Time `json:"stock_restored_at,omitempty" form:"stock_restored_at" gorm:"index"`
 	CancelReason              string     `json:"cancel_reason,omitempty" form:"cancel_reason" gorm:"size:500"`
 
 	// Notes

@@ -87,6 +87,8 @@ type RouteOptimizationJob struct {
 type OptimizedRouteResult struct {
 	Stops              []OptimizedStop `json:"stops"`
 	Polyline           string          `json:"polyline"` // Encoded Google polyline
+	EstimationMethod   string          `json:"estimation_method,omitempty"`
+	AssumedSpeedKmh    float64         `json:"assumed_speed_kmh,omitempty"`
 	TotalDistanceKm    float64         `json:"total_distance_km"`
 	TotalDurationMin   int             `json:"total_duration_min"`
 	TotalCost          float64         `json:"total_cost"`

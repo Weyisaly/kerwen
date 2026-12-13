@@ -81,6 +81,8 @@ func GetWalletTransactions(c *gin.Context) {
 
 // TopupWallet initiates a wallet top-up (creates payment intent).
 func TopupWallet(c *gin.Context) {
+	customerPaymentsUnavailable(c)
+	return
 	customerID := middleware.GetUserID(c)
 
 	var req struct {
@@ -163,6 +165,8 @@ func TopupWallet(c *gin.Context) {
 
 // ConfirmTopup confirms a wallet top-up payment.
 func ConfirmTopup(c *gin.Context) {
+	customerPaymentsUnavailable(c)
+	return
 	customerID := middleware.GetUserID(c)
 
 	intentIDStr := strings.TrimSpace(c.Param("id"))
@@ -219,6 +223,13 @@ func ConfirmTopup(c *gin.Context) {
 		"wallet":      walletToResponse(wallet),
 		"transaction": walletTransactionToResponse(tx),
 	})
+}
+
+func customerPaymentsUnavailable(c *gin.Context) {
+	c.JSON(http.StatusNotImplemented, gin.H{"error": gin.H{
+		"code":    "customer_payment_unavailable",
+		"message": "customer payment processing is intentionally disabled until a payment provider is configured; no charge, refund, or wallet credit was made",
+	}})
 }
 
 // GetWalletBalance returns just the balance (for quick checks).

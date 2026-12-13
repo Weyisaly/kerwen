@@ -214,22 +214,10 @@ func LogisticSettlementPayout(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "net payout amount is zero or negative"})
 		return
 	}
-
-	now := time.Now().UTC()
-	settlement.Status = logistics.SettlementStatusPaid
-	settlement.PaidAt = &now
-	settlement.PayoutMethod = req.Method
-	settlement.PayoutReference = req.Reference
-
-	if err := database.DB.Save(&settlement).Error; err != nil {
-		utils.InternalError(c, err)
-		return
-	}
-
-	// TODO: Integrate with payment gateway for actual payout
-	// For now, just mark as paid
-
-	c.JSON(http.StatusOK, gin.H{"message": "payout initiated", "data": settlement})
+	_ = req
+	c.JSON(http.StatusNotImplemented, gin.H{
+		"error": gin.H{"code": "payout_provider_unavailable", "message": "payout provider is not configured; settlement remains approved"},
+	})
 }
 
 // LogisticSettlementAddAdjustment adds an adjustment to a settlement.

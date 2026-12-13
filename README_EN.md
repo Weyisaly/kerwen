@@ -109,13 +109,4 @@ The category list is derived from products that are active, approved, available,
 
 The repository contains a substantial set of services and business models, but static inspection cannot establish production readiness. The module inventory mismatch and the copied integration's legacy import paths need build verification. Treat release readiness as unconfirmed until the checks above are complete and their results are recorded.
 
-
-
-
-
-
-
-
-
-
-
+For a per-service readiness audit, unfinished features, and a prioritized action plan, see [SERVICE_READINESS_EN.md](docs/SERVICE_READINESS_EN.md) and [Russian version](docs/SERVICE_READINESS.md).

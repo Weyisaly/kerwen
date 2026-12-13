@@ -3,7 +3,9 @@ package handlers
 import (
 	"caravan/shared/pkg/database"
 	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
 	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
 	"caravan/shared/pkg/utils"
 	"net/http"
 	"strconv"
@@ -284,17 +286,31 @@ func LogisticVehicleStats(c *gin.Context) {
 		return
 	}
 
-	// TODO: Calculate actual stats from delivery calls, routes, etc.
+	var completed int64
+	var totalDistance float64
+	query := database.DB.Model(&delivery.DeliveryCall{}).Where("business_id = ? AND vehicle_id = ?", businessID, v.ID)
+	if err := query.Count(&completed).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	if err := query.Select("COALESCE(SUM(distance_km), 0)").Scan(&totalDistance).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	fuel := float64(0)
+	if v.FuelConsumption > 0 {
+		fuel = totalDistance * v.FuelConsumption / 100
+	}
 	stats := gin.H{
 		"vehicle_id":             v.ID,
 		"plate":                  v.Plate,
-		"total_deliveries":       0,
-		"total_distance_km":      0.0,
-		"total_fuel_consumed":    0.0,
-		"total_maintenance_cost": 0.0,
+		"total_deliveries":       completed,
+		"total_distance_km":      totalDistance,
+		"total_fuel_consumed":    fuel,
+		"total_maintenance_cost": nil,
 		"current_mileage":        v.CurrentMileage,
-		"utilization_rate":       0.0,
-		"average_speed_kmh":      0.0,
+		"utilization_rate":       nil,
+		"average_speed_kmh":      nil,
 	}
 
 	c.JSON(http.StatusOK, gin.H{"data": stats})
@@ -320,8 +336,11 @@ func LogisticVehicleAssignDriver(c *gin.Context) {
 		return
 	}
 
-	// Verify driver belongs to this business
-	// TODO: Check driver exists and is active
+	var driver users.DeliveryAgent
+	if err := database.DB.Where("business_id = ? AND id = ? AND is_available = ?", businessID, req.DriverID, true).First(&driver).Error; err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "driver not found or inactive"})
+		return
+	}
 
 	v.CurrentDriverID = &req.DriverID
 	if err := database.DB.Save(&v).Error; err != nil {

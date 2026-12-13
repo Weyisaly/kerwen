@@ -25,6 +25,21 @@ func HaversineDistanceKm(lat1, lon1, lat2, lon2 float64) float64 {
 	return earthRadiusKm * c
 }
 
+// CalculateDistance is a compatibility alias returning kilometers.
+func CalculateDistance(lat1, lon1, lat2, lon2 float64) float64 {
+	return HaversineDistanceKm(lat1, lon1, lat2, lon2)
+}
+
+// CalculateBearing returns the initial bearing between two points in degrees.
+func CalculateBearing(lat1, lon1, lat2, lon2 float64) float64 {
+	phi1, phi2 := lat1*math.Pi/180, lat2*math.Pi/180
+	deltaLambda := (lon2 - lon1) * math.Pi / 180
+	y := math.Sin(deltaLambda) * math.Cos(phi2)
+	x := math.Cos(phi1)*math.Sin(phi2) - math.Sin(phi1)*math.Cos(phi2)*math.Cos(deltaLambda)
+	bearing := math.Atan2(y, x) * 180 / math.Pi
+	return math.Mod(bearing+360, 360)
+}
+
 // PointInPolygon tests if a [lon, lat] coordinate lies inside a PolygonRing using Ray-Casting.
 func PointInPolygon(lat, lon float64, ring location.PolygonRing) bool {
 	if len(ring) < 3 {

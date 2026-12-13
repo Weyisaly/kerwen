@@ -144,6 +144,9 @@ func runMigrations() {
 		&delivery.BusinessDeliveryZone{},
 		&delivery.DeliveryRate{},
 		&delivery.DeliveryCall{},
+		&delivery.DeliveryAgentEarnings{},
+		&delivery.DeliveryAgentPayout{},
+		&delivery.DeliveryTrackingPoint{},
 
 		// Subscriptions & Billing
 		&subscriptions.SubscriptionPlan{},

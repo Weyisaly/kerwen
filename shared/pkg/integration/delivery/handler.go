@@ -1,13 +1,15 @@
 package delivery
 
 import (
-	"caravan/pkg/database"
-	"caravan/pkg/integration/delivery"
-	"caravan/pkg/middleware"
-	"caravan/pkg/models/delivery"
-	"caravan/pkg/models/logistics"
-	"caravan/pkg/models/users"
-	"caravan/pkg/utils"
+	"bytes"
+	"caravan/shared/auth"
+	"caravan/shared/pkg/database"
+	"caravan/shared/pkg/middleware"
+	"caravan/shared/pkg/models/delivery"
+	"caravan/shared/pkg/models/logistics"
+	"caravan/shared/pkg/models/users"
+	"caravan/shared/pkg/utils"
+	"encoding/csv"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -22,16 +24,35 @@ import (
 
 // UnifiedDeliveryHandler provides a unified API for all delivery operations across services
 type UnifiedDeliveryHandler struct {
-	IntegrationService *IntegrationService
+	IntegrationService *DeliveryIntegrationService
 	WebhookHandler     *WebhookHandler
 	Client             *DeliveryServiceClient
+}
+
+// BroadcastDeliveryLocation sends live courier coordinates to connected clients.
+func BroadcastDeliveryLocation(deliveryID, driverID uint, latitude, longitude, speed, heading, accuracy float64) {
+	auth.BroadcastMessage("delivery_location", gin.H{
+		"delivery_id": deliveryID, "driver_id": driverID,
+		"latitude": latitude, "longitude": longitude, "speed": speed,
+		"heading": heading, "accuracy": accuracy, "timestamp": time.Now().UTC(),
+	})
+}
+
+// BroadcastDeliveryEvent publishes an event associated with a delivery.
+func BroadcastDeliveryEvent(deliveryID uint, eventType string, data map[string]interface{}) {
+	auth.BroadcastMessage("delivery_event", gin.H{"delivery_id": deliveryID, "event": eventType, "data": data, "timestamp": time.Now().UTC()})
+}
+
+// BroadcastDeliveryStatusChange publishes a delivery status transition.
+func BroadcastDeliveryStatusChange(deliveryID uint, oldStatus, newStatus string) {
+	auth.BroadcastMessage("delivery_status", gin.H{"delivery_id": deliveryID, "old_status": oldStatus, "new_status": newStatus, "timestamp": time.Now().UTC()})
 }
 
 // NewUnifiedDeliveryHandler creates a new unified delivery handler
 func NewUnifiedDeliveryHandler(db *gorm.DB) *UnifiedDeliveryHandler {
 	return &UnifiedDeliveryHandler{
-		IntegrationService: NewIntegrationService(db),
-		WebhookHandler:     NewWebhookHandler(NewEventPublisher(db)),
+		IntegrationService: NewDeliveryIntegrationService(db),
+		WebhookHandler:     &WebhookHandler{Publisher: NewEventPublisher(db)},
 		Client:             NewDeliveryServiceClient("", ""),
 	}
 }
@@ -77,16 +98,16 @@ func (h *UnifiedDeliveryHandler) CreateDelivery(c *gin.Context) {
 		}
 	}
 
-	if err := database.DB.Create(&call).Error; err != nil {
+	if err := database.DB.Create(call).Error; err != nil {
 		utils.InternalError(c, err)
 		return
 	}
 
 	// Publish event
-	PublishCallCreated(database.DB, &call)
+	PublishCallCreated(database.DB, call)
 
 	// Build response
-	resp := ToUnifiedResponse(&call)
+	resp := ToUnifiedResponse(call)
 	if call.DriverID != nil {
 		var driver users.DeliveryAgent
 		if err := database.DB.First(&driver, *call.DriverID).Error; err == nil {
@@ -187,6 +208,29 @@ func (h *UnifiedDeliveryHandler) UpdateDelivery(c *gin.Context) {
 	_ = database.DB.Preload("Driver").Preload("Business").First(&call, call.ID)
 	resp := ToUnifiedResponse(&call)
 	c.JSON(http.StatusOK, gin.H{"message": "delivery updated", "data": resp})
+}
+
+// DeleteDelivery removes a delivery only while it has no active courier work.
+func (h *UnifiedDeliveryHandler) DeleteDelivery(c *gin.Context) {
+	businessID := middleware.GetBusinessID(c)
+	if businessID == 0 {
+		c.JSON(http.StatusUnauthorized, gin.H{"error": "business not authenticated"})
+		return
+	}
+	var call delivery.DeliveryCall
+	if err := database.DB.Where("business_id = ?", businessID).First(&call, c.Param("id")).Error; err != nil {
+		c.JSON(http.StatusNotFound, gin.H{"error": "delivery not found"})
+		return
+	}
+	if call.Status != delivery.DeliveryCallStatusAvailable && call.Status != delivery.DeliveryCallStatusCancelled && call.Status != delivery.DeliveryCallStatusFailed {
+		c.JSON(http.StatusConflict, gin.H{"error": "only unassigned or terminal deliveries can be deleted"})
+		return
+	}
+	if err := database.DB.Delete(&call).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 // ==================== DRIVER ENDPOINTS ====================
@@ -447,7 +491,7 @@ func (h *UnifiedDeliveryHandler) CalculatePrice(c *gin.Context) {
 		"driver_id":             req.DriverID,
 		"vehicle_id":            req.VehicleID,
 		"customer_id":           req.CustomerID,
-		"business_id":           middleware.GetBusinessID(c),
+		"business_id":           businessID,
 		"logistics_business_id": req.VehicleID, // Reuse for logistics business
 	}
 
@@ -491,17 +535,99 @@ func (h *UnifiedDeliveryHandler) TestWebhook(c *gin.Context) {
 
 // ExportDeliveries exports deliveries
 func (h *UnifiedDeliveryHandler) ExportDeliveries(c *gin.Context) {
-	// Reuse export handler logic
-	// This would call the export handler
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented in unified handler"})
+	businessID := middleware.GetBusinessID(c)
+	var calls []delivery.DeliveryCall
+	q := database.DB.Where("business_id = ?", businessID).Order("created_at DESC")
+	if status := strings.TrimSpace(c.Query("status")); status != "" {
+		q = q.Where("status = ?", status)
+	}
+	if from := strings.TrimSpace(c.Query("from")); from != "" {
+		if parsed, err := time.Parse(time.RFC3339, from); err == nil {
+			q = q.Where("created_at >= ?", parsed)
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "from must be RFC3339"})
+			return
+		}
+	}
+	if to := strings.TrimSpace(c.Query("to")); to != "" {
+		if parsed, err := time.Parse(time.RFC3339, to); err == nil {
+			q = q.Where("created_at < ?", parsed)
+		} else {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "to must be RFC3339"})
+			return
+		}
+	}
+	if err := q.Limit(10000).Find(&calls).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	var out bytes.Buffer
+	w := csv.NewWriter(&out)
+	_ = w.Write([]string{"id", "code", "order_id", "status", "pickup_address", "destination_address", "delivery_fee", "currency", "created_at"})
+	for _, call := range calls {
+		orderID := ""
+		if call.OrderID != nil {
+			orderID = strconv.FormatUint(uint64(*call.OrderID), 10)
+		}
+		_ = w.Write([]string{strconv.FormatUint(uint64(call.ID), 10), call.Code, orderID, call.Status, call.Address, call.DestAddress, fmt.Sprintf("%.2f", call.DeliveryFee), call.CurrencyCode, call.CreatedAt.UTC().Format(time.RFC3339)})
+	}
+	w.Flush()
+	if err := w.Error(); err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	c.Header("Content-Type", "text/csv; charset=utf-8")
+	c.Header("Content-Disposition", "attachment; filename=deliveries.csv")
+	c.Data(http.StatusOK, "text/csv; charset=utf-8", out.Bytes())
 }
 
 // ==================== ANALYTICS ENDPOINTS ====================
 
 // GetAnalyticsOverview returns analytics overview
 func (h *UnifiedDeliveryHandler) GetAnalyticsOverview(c *gin.Context) {
-	// This would call the analytics handler
-	c.JSON(http.StatusNotImplemented, gin.H{"error": "not implemented in unified handler"})
+	businessID := middleware.GetBusinessID(c)
+	from, to := time.Now().UTC().AddDate(0, 0, -30), time.Now().UTC()
+	if raw := strings.TrimSpace(c.Query("from")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "from must be RFC3339"})
+			return
+		}
+		from = parsed
+	}
+	if raw := strings.TrimSpace(c.Query("to")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "to must be RFC3339"})
+			return
+		}
+		to = parsed
+	}
+	if !to.After(from) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "to must be after from"})
+		return
+	}
+	var rows []struct {
+		Status  string
+		Count   int64
+		Revenue float64
+	}
+	if err := database.DB.Model(&delivery.DeliveryCall{}).
+		Select("status, COUNT(*) AS count, COALESCE(SUM(delivery_fee), 0) AS revenue").
+		Where("business_id = ? AND created_at >= ? AND created_at < ?", businessID, from, to).
+		Group("status").Scan(&rows).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	var total int64
+	var fee float64
+	byStatus := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		byStatus[row.Status] = row.Count
+		total += row.Count
+		fee += row.Revenue
+	}
+	c.JSON(http.StatusOK, gin.H{"data": gin.H{"from": from, "to": to, "total_deliveries": total, "delivery_fee_total": fee, "by_status": byStatus}})
 }
 
 // ==================== REGISTER ROUTES ====================
@@ -512,9 +638,7 @@ func RegisterUnifiedRoutes(vendor *gin.RouterGroup, handler *UnifiedDeliveryHand
 	vendor.POST("/delivery", handler.CreateDelivery)
 	vendor.GET("/delivery/:id", handler.GetDelivery)
 	vendor.PUT("/delivery/:id", handler.UpdateDelivery)
-	vendor.DELETE("/delivery/:id", func(c *gin.Context) {
-		// Delete delivery
-	})
+	vendor.DELETE("/delivery/:id", handler.DeleteDelivery)
 
 	// Driver management
 	vendor.PUT("/driver/status", handler.UpdateDriverStatus)

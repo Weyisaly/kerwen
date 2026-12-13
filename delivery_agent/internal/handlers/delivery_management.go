@@ -1,21 +1,19 @@
 package handlers
 
 import (
-	"caravan/pkg/integration/delivery"
 	"caravan/shared/pkg/database"
+	deliveryint "caravan/shared/pkg/integration/delivery"
 	"caravan/shared/pkg/middleware"
 	"caravan/shared/pkg/models/delivery"
 	"caravan/shared/pkg/models/logistics"
 	"caravan/shared/pkg/models/users"
 	"caravan/shared/pkg/utils"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
 )
 
 // ---------------------------------------------------------------
@@ -82,7 +80,7 @@ func DeliveryAgentAvailableDeliveries(c *gin.Context) {
 	for _, call := range calls {
 		distance := 0.0
 		if agent.Latitude != 0 && agent.Longitude != 0 && call.PickupLatitude != 0 && call.PickupLongitude != 0 {
-			distance = utils.CalculateDistance(agent.Latitude, agent.Longitude, call.PickupLatitude, call.PickupLongitude)
+			distance = utils.HaversineDistanceKm(agent.Latitude, agent.Longitude, call.PickupLatitude, call.PickupLongitude)
 			if distance > radius {
 				continue
 			}
@@ -153,20 +151,8 @@ func DeliveryAgentAcceptDelivery(c *gin.Context) {
 	agent.IsOnShift = true
 	database.DB.Save(&agent)
 
-	// Create earnings record for acceptance (if applicable)
-	earnings := delivery.DeliveryAgentEarnings{
-		DeliveryAgentID: agent.ID,
-		DeliveryCallID:  &call.ID,
-		Type:            "delivery_fee",
-		Amount:          0, // Will be calculated on completion
-		CurrencyCode:    call.CurrencyCode,
-		Description:     "Delivery accepted: " + call.Code,
-		Status:          "pending",
-	}
-	database.DB.Create(&earnings)
-
 	// Publish event
-	delivery.PublishCallAssigned(database.DB, &call, agent.ID)
+	deliveryint.PublishCallAssigned(database.DB, &call, agent.ID)
 
 	_ = database.DB.Preload("Business").Preload("Driver").First(&call, call.ID)
 	c.JSON(http.StatusOK, gin.H{"message": "delivery accepted", "data": call})
@@ -282,7 +268,7 @@ func DeliveryAgentPickup(c *gin.Context) {
 	}
 
 	// Publish event
-	delivery.BroadcastDeliveryStatusChange(call.ID, delivery.DeliveryCallStatusActive, delivery.DeliveryCallStatusInTransit)
+	deliveryint.BroadcastDeliveryStatusChange(call.ID, delivery.DeliveryCallStatusActive, delivery.DeliveryCallStatusInTransit)
 
 	_ = database.DB.Preload("Proofs").First(&call, call.ID)
 	c.JSON(http.StatusOK, gin.H{"message": "pickup confirmed", "data": call})
@@ -423,8 +409,8 @@ func DeliveryAgentDeliver(c *gin.Context) {
 	}
 
 	// Publish events
-	delivery.BroadcastDeliveryStatusChange(call.ID, delivery.DeliveryCallStatusInTransit, delivery.DeliveryCallStatusCompleted)
-	delivery.BroadcastDeliveryEvent(call.ID, "DELIVERED", map[string]interface{}{
+	deliveryint.BroadcastDeliveryStatusChange(call.ID, delivery.DeliveryCallStatusInTransit, delivery.DeliveryCallStatusCompleted)
+	deliveryint.BroadcastDeliveryEvent(call.ID, "DELIVERED", map[string]interface{}{
 		"cash_collected":       req.CashCollected,
 		"customer_paid_online": req.CustomerPaidOnline,
 	})
@@ -500,7 +486,7 @@ func DeliveryAgentFail(c *gin.Context) {
 	}
 
 	// Publish event
-	delivery.BroadcastDeliveryEvent(call.ID, "FAILED", map[string]interface{}{
+	deliveryint.BroadcastDeliveryEvent(call.ID, "FAILED", map[string]interface{}{
 		"reason": req.FailReason,
 		"note":   req.FailNote,
 	})

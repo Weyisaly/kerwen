@@ -101,6 +101,11 @@ func LogisticDeliveryCreate(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
+	if req.PickupLatitude < -90 || req.PickupLatitude > 90 || req.DeliveryLatitude < -90 || req.DeliveryLatitude > 90 ||
+		req.PickupLongitude < -180 || req.PickupLongitude > 180 || req.DeliveryLongitude < -180 || req.DeliveryLongitude > 180 {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "delivery coordinates are invalid"})
+		return
+	}
 
 	// Verify order if provided
 	var orderID *uint
@@ -121,6 +126,7 @@ func LogisticDeliveryCreate(c *gin.Context) {
 		Address:         req.PickupAddress,
 		DestLatitude:    req.DeliveryLatitude,
 		DestLongitude:   req.DeliveryLongitude,
+		DistanceKm:      utils.CalculateDistance(req.PickupLatitude, req.PickupLongitude, req.DeliveryLatitude, req.DeliveryLongitude),
 		DestAddress:     req.DeliveryAddress,
 		WeightKg:        req.PackageWeight,
 		DeliveryFee:     req.PackageValue,
@@ -129,8 +135,14 @@ func LogisticDeliveryCreate(c *gin.Context) {
 		Description:     req.Notes,
 	}
 
-	// Try to auto-detect origin/destination zones
-	// TODO: Implement zone detection based on coordinates
+	call.OriginZone = utils.FindMatchingDeliveryZone(database.DB, call.PickupLatitude, call.PickupLongitude, call.OriginCityID)
+	call.DestZone = utils.FindMatchingDeliveryZone(database.DB, call.DestLatitude, call.DestLongitude, call.DestCityID)
+	if call.OriginZone != nil {
+		call.OriginZoneID = &call.OriginZone.ID
+	}
+	if call.DestZone != nil {
+		call.DestZoneID = &call.DestZone.ID
+	}
 
 	if err := database.DB.Create(&call).Error; err != nil {
 		utils.InternalError(c, err)

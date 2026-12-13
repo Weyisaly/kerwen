@@ -75,6 +75,7 @@ type Notification struct {
 	// Status & Delivery tracking
 	IsRead       bool       `json:"is_read" form:"is_read" gorm:"default:false;index"`
 	ReadAt       *time.Time `json:"read_at,omitempty" form:"read_at"`
+	IsArchived   bool       `json:"is_archived" form:"is_archived" gorm:"default:false;index"`
 	IsSent       bool       `json:"is_sent" form:"is_sent" gorm:"default:false;index"`
 	SentAt       *time.Time `json:"sent_at,omitempty" form:"sent_at"`
 	ScheduledAt  *time.Time `json:"scheduled_at,omitempty" form:"scheduled_at" gorm:"index"`

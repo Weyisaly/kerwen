@@ -405,30 +405,45 @@ func LogisticDriverStats(c *gin.Context) {
 	var stats vendors.VendorDeliveryAgentStats
 
 	// Total deliveries assigned
-	database.DB.Model(&delivery.DeliveryCall{}).
+	if err := database.DB.Model(&delivery.DeliveryCall{}).
 		Where("business_id = ? AND driver_id = ?", businessID, agent.ID).
-		Count(&stats.TotalDeliveries)
+		Count(&stats.TotalDeliveries).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
 
 	// Completed deliveries
-	database.DB.Model(&delivery.DeliveryCall{}).
+	if err := database.DB.Model(&delivery.DeliveryCall{}).
 		Where("business_id = ? AND driver_id = ? AND status = ?", businessID, agent.ID, delivery.DeliveryCallStatusCompleted).
-		Count(&stats.CompletedDeliveries)
+		Count(&stats.CompletedDeliveries).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
 
 	// Cancelled deliveries
-	database.DB.Model(&delivery.DeliveryCall{}).
+	if err := database.DB.Model(&delivery.DeliveryCall{}).
 		Where("business_id = ? AND driver_id = ? AND status = ?", businessID, agent.ID, delivery.DeliveryCallStatusCancelled).
-		Count(&stats.CancelledDeliveries)
+		Count(&stats.CancelledDeliveries).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
 
 	// Total earnings
-	database.DB.Model(&delivery.DeliveryCall{}).
+	if err := database.DB.Model(&delivery.DeliveryCall{}).
 		Where("business_id = ? AND driver_id = ? AND status = ?", businessID, agent.ID, delivery.DeliveryCallStatusCompleted).
-		Select("COALESCE(SUM(agent_net_earnings), 0)").Scan(&stats.TotalEarnings)
+		Select("COALESCE(SUM(agent_net_earnings), 0)").Scan(&stats.TotalEarnings).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
 
-	// Average delivery time
-	stats.AvgDeliveryTime = 30 // minutes - placeholder
-
-	// Rating
-	stats.Rating = 4.5 // placeholder
+	// Use only completed deliveries with both timestamps; missing timestamps are excluded.
+	if err := database.DB.Model(&delivery.DeliveryCall{}).
+		Where("business_id = ? AND driver_id = ? AND status = ? AND accepted_at IS NOT NULL AND completed_at IS NOT NULL", businessID, agent.ID, delivery.DeliveryCallStatusCompleted).
+		Select("COALESCE(AVG(EXTRACT(EPOCH FROM (completed_at - accepted_at)) / 60), 0)").Scan(&stats.AvgDeliveryTime).Error; err != nil {
+		utils.InternalError(c, err)
+		return
+	}
+	stats.Rating = agent.Rating
 
 	c.JSON(http.StatusOK, gin.H{"data": stats})
 }

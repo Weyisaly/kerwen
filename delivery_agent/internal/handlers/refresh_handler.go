@@ -6,7 +6,6 @@ import (
 	"caravan/shared/pkg/models/users"
 	"caravan/shared/pkg/utils"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 )

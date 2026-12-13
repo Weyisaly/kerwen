@@ -86,9 +86,15 @@ type DeliveryRate struct {
 	HasDoorstepFee bool    `json:"has_doorstep_fee" form:"has_doorstep_fee" gorm:"default:false"`
 	DoorstepFee    float64 `json:"doorstep_fee" form:"doorstep_fee" gorm:"type:decimal(10,2);default:0.00"` // Gapysyna eltip bermek tölegi
 
-	HasWeightPricing bool    `json:"has_weight_pricing" form:"has_weight_pricing" gorm:"default:false"`
-	PricePerKg       float64 `json:"price_per_kg,omitempty" form:"price_per_kg" gorm:"type:decimal(10,2);default:0.00"`
-	MaxWeightKg      float64 `json:"max_weight_kg,omitempty" form:"max_weight_kg" gorm:"type:decimal(10,2)"`
+	HasWeightPricing      bool    `json:"has_weight_pricing" form:"has_weight_pricing" gorm:"default:false"`
+	PricePerKg            float64 `json:"price_per_kg,omitempty" form:"price_per_kg" gorm:"type:decimal(10,2);default:0.00"`
+	FreeWeightKg          float64 `json:"free_weight_kg,omitempty" form:"free_weight_kg" gorm:"type:decimal(10,2);default:0.00"`
+	PricePerKm            float64 `json:"price_per_km,omitempty" form:"price_per_km" gorm:"type:decimal(10,2);default:0.00"`
+	FreeDistanceKm        float64 `json:"free_distance_km,omitempty" form:"free_distance_km" gorm:"type:decimal(10,2);default:0.00"`
+	MinPrice              float64 `json:"min_price,omitempty" form:"min_price" gorm:"type:decimal(10,2);default:0.00"`
+	MaxPrice              float64 `json:"max_price,omitempty" form:"max_price" gorm:"type:decimal(10,2);default:0.00"`
+	FreeDeliveryThreshold float64 `json:"free_delivery_threshold,omitempty" form:"free_delivery_threshold" gorm:"type:decimal(14,2);default:0.00"`
+	MaxWeightKg           float64 `json:"max_weight_kg,omitempty" form:"max_weight_kg" gorm:"type:decimal(10,2)"`
 
 	MinDeliveryMinutes int `json:"min_delivery_minutes" form:"min_delivery_minutes" gorm:"default:60"`
 	MaxDeliveryMinutes int `json:"max_delivery_minutes" form:"max_delivery_minutes" gorm:"default:120"`
@@ -204,6 +210,8 @@ func (r *DeliveryRate) Validate() error {
 	for name, v := range map[string]float64{
 		"base_price": r.BasePrice, "day_base_price": r.DayBasePrice, "night_base_price": r.NightBasePrice,
 		"doorstep_fee": r.DoorstepFee, "price_per_kg": r.PricePerKg, "max_weight_kg": r.MaxWeightKg,
+		"free_weight_kg": r.FreeWeightKg, "price_per_km": r.PricePerKm, "free_distance_km": r.FreeDistanceKm,
+		"min_price": r.MinPrice, "max_price": r.MaxPrice, "free_delivery_threshold": r.FreeDeliveryThreshold,
 	} {
 		if v < 0 {
 			return fmt.Errorf("%s cannot be negative", name)
@@ -321,6 +329,12 @@ func (r *DeliveryRate) Calculate(q RateQuery) (RateBreakdown, error) {
 		MinMinutes: r.MinDeliveryMinutes,
 		MaxMinutes: r.MaxDeliveryMinutes,
 	}
+	if r.HasWeightPricing && q.WeightKg > r.FreeWeightKg {
+		b.WeightFee = round2((q.WeightKg - r.FreeWeightKg) * r.PricePerKg)
+	}
+	if q.DistanceKm > r.FreeDistanceKm {
+		b.DistanceFee = round2((q.DistanceKm - r.FreeDistanceKm) * r.PricePerKm)
+	}
 	if b.Currency == "" {
 		b.Currency = DefaultRateCurrency
 	}
@@ -330,7 +344,19 @@ func (r *DeliveryRate) Calculate(q RateQuery) (RateBreakdown, error) {
 		delivery *= q.Multiplier
 	}
 
+	freeDelivery := r.FreeDeliveryThreshold > 0 && q.OrderAmount >= r.FreeDeliveryThreshold
+	if freeDelivery {
+		delivery = 0
+	} else {
+		if r.MinPrice > 0 && delivery < r.MinPrice {
+			delivery = r.MinPrice
+		}
+		if r.MaxPrice > 0 && delivery > r.MaxPrice {
+			delivery = r.MaxPrice
+		}
+	}
 	b.Delivery = round2(delivery)
+	b.FreeDelivery = freeDelivery
 
 	if q.Doorstep && r.HasDoorstepFee {
 		b.DoorstepFee = round2(r.DoorstepFee)
